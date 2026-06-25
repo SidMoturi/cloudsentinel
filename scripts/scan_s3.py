@@ -6,9 +6,9 @@ Run this first to confirm:
   3. You have read access to S3
 
 Usage:
-    python scripts/scan_s3.py
-    python scripts/scan_s3.py --profile my-profile
-    python scripts/scan_s3.py --output buckets.json
+    python3 scripts/scan_s3.py
+    python3 scripts/scan_s3.py --profile my-profile
+    python3 scripts/scan_s3.py --output buckets.json
 
 If this works end-to-end, you're ready for Day 2 (full multi-resource scanner).
 """
@@ -51,6 +51,10 @@ def main() -> int:
 
     for r in resources:
         pab = r.configuration.get("public_access_block")
+        # pab is a dict like {"BlockPublicAcls": True, "BlockPublicPolicy": True, ...}
+        # A bucket with public access turned OFF returns all four fields as False.
+        # A non-empty dict is still truthy even if all values are False, so we
+        # check the actual field values explicitly.
         fully_blocked = (
             pab is not None
             and pab.get("BlockPublicAcls") is True
