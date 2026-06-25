@@ -1,0 +1,109 @@
+<mxfile host="app.diagrams.net" type="device">
+  <diagram name="CloudSentinel Architecture" id="cloudsentinel-arch">
+    <mxGraphModel dx="1100" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="legend-built" value="Built" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="560" y="40" width="100" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-later" value="Later weeks" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="670" y="40" width="120" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="aws-container" value="AWS Account" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;align=left;spacingLeft=10;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="750" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="s3" value="S3&#10;buckets" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="60" y="120" width="120" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="iam" value="IAM&#10;roles, users" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="195" y="120" width="120" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ec2" value="EC2 + Security Groups" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="330" y="120" width="120" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="rds" value="RDS&#10;databases" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="465" y="120" width="120" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="eventbridge" value="EventBridge&#10;(change events)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="640" y="120" width="120" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="scanner" value="Scanner&#10;Boto3 collectors, normalized output" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="160" y="250" width="280" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="lambda" value="Lambda&#10;real-time policy eval" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="600" y="250" width="160" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="policy" value="Policy Engine&#10;YAML compiled to Rego, run on OPA" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="160" y="360" width="280" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="risk" value="Risk Scorer&#10;exposure, sensitivity, blast radius" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="160" y="470" width="280" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="graph" value="Graph Engine&#10;attack-path links (NetworkX)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
+          <mxGeometry x="500" y="470" width="260" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="dynamo" value="DynamoDB&#10;findings store" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="160" y="580" width="280" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="remediation" value="Remediation&#10;auto-fix or approval (Step Functions)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="500" y="580" width="260" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="dashboard" value="Dashboard&#10;React, posture score, findings, attack paths" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="160" y="690" width="280" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cdk-note" value="Entire stack deployed via AWS CDK" style="text;html=1;align=left;fontStyle=2;" vertex="1" parent="1">
+          <mxGeometry x="500" y="700" width="260" height="30" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e1" style="endArrow=classic;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="iam" target="scanner">
+          <mxGeometry relative="1" as="geometry" />
+          <mxCell id="e1-label" value="read-only scan" style="edgeLabel;html=1;" vertex="1" connectable="0" parent="e1">
+            <mxGeometry x="-0.2" relative="1" as="geometry" />
+          </mxCell>
+        </mxCell>
+        <mxCell id="e2" style="endArrow=classic;html=1;dashed=1;strokeColor=#b85450;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="eventbridge" target="lambda">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="endArrow=classic;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="scanner" target="policy">
+          <mxGeometry relative="1" as="geometry" />
+          <mxCell id="e3-label" value="snapshot (JSON)" style="edgeLabel;html=1;" vertex="1" connectable="0" parent="e3">
+            <mxGeometry x="-0.2" relative="1" as="geometry" />
+          </mxCell>
+        </mxCell>
+        <mxCell id="e4" style="endArrow=classic;html=1;dashed=1;strokeColor=#b85450;exitX=0.2;exitY=1;entryX=0.8;entryY=0;" edge="1" parent="1" source="lambda" target="policy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" style="endArrow=classic;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="policy" target="risk">
+          <mxGeometry relative="1" as="geometry" />
+          <mxCell id="e5-label" value="findings" style="edgeLabel;html=1;" vertex="1" connectable="0" parent="e5">
+            <mxGeometry x="-0.2" relative="1" as="geometry" />
+          </mxCell>
+        </mxCell>
+        <mxCell id="e6" style="endArrow=classic;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="risk" target="graph">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" style="endArrow=classic;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="risk" target="dynamo">
+          <mxGeometry relative="1" as="geometry" />
+          <mxCell id="e7-label" value="scored findings" style="edgeLabel;html=1;" vertex="1" connectable="0" parent="e7">
+            <mxGeometry x="-0.2" relative="1" as="geometry" />
+          </mxCell>
+        </mxCell>
+        <mxCell id="e8" style="endArrow=classic;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="dynamo" target="remediation">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" style="endArrow=classic;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="dynamo" target="dashboard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
