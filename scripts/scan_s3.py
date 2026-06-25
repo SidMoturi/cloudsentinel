@@ -51,7 +51,14 @@ def main() -> int:
 
     for r in resources:
         pab = r.configuration.get("public_access_block")
-        public = "PUBLIC ACCESS BLOCKED" if pab else "NO PUBLIC ACCESS BLOCK"
+        fully_blocked = (
+            pab is not None
+            and pab.get("BlockPublicAcls") is True
+            and pab.get("BlockPublicPolicy") is True
+            and pab.get("IgnorePublicAcls") is True
+            and pab.get("RestrictPublicBuckets") is True
+        )
+        public = "PUBLIC ACCESS BLOCKED" if fully_blocked else "NO PUBLIC ACCESS BLOCK"
         encrypted = "ENCRYPTED" if r.configuration.get("encryption") else "NOT ENCRYPTED"
         print(f"  {r.name}")
         print(f"    region:  {r.region}")
