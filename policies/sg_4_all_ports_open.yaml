@@ -1,0 +1,35 @@
+id: SG.4
+title: Security group should not allow all ports from the internet
+description: >
+  An ingress rule that opens all ports or all protocols to 0.0.0.0/0 is the most
+  severe network misconfiguration possible: it exposes every service on every
+  host in the group to the entire internet. This is detected via the protocol
+  being "-1" (all protocols), which is how AWS represents an all-ports rule.
+severity: critical
+resource_type: aws.ec2.security_group
+
+compliance:
+  cis_aws: "5.2"
+
+condition:
+  exists:
+    path: configuration.ingress_rules
+    where:
+      all_of:
+        - check:
+            path: open_to_world
+            operator: is_true
+        - check:
+            path: protocol
+            operator: equals
+            value: "-1"
+
+mission_context: >
+  A security group open to the entire internet on all ports is a catastrophic
+  exposure. Every service it protects is directly reachable by any attacker.
+
+remediation: >
+  Immediately remove the all-protocols (-1) rule allowing 0.0.0.0/0. Replace it
+  with specific, minimal rules scoped to required ports and known sources.
+
+auto_remediable: true

@@ -1,0 +1,29 @@
+id: RDS.1
+title: RDS database should not be publicly accessible
+description: >
+  A database with PubliclyAccessible enabled is assigned a public IP and DNS
+  name. While actual reachability also depends on the security group, this
+  setting is almost never intentional for a real database and is a direct
+  precursor to exposing the most sensitive data in the environment.
+severity: critical
+resource_type: aws.rds.instance
+
+compliance:
+  cis_aws: "RDS"
+
+condition:
+  check:
+    path: configuration.publicly_accessible
+    operator: is_true
+
+mission_context: >
+  Mission databases hold the most sensitive operational data in the environment.
+  None should ever be configured for public access. Reachability is confirmed
+  against the security group in the attack-path graph; this flag catches the
+  misconfiguration at the source.
+
+remediation: >
+  Set PubliclyAccessible to false on the database instance. Access should be
+  through the VPC and a bastion or VPN, never a public endpoint.
+
+auto_remediable: false

@@ -1,0 +1,38 @@
+id: SG.2
+title: Security group should not allow RDP from the internet
+description: >
+  An ingress rule that exposes port 3389 (RDP) to 0.0.0.0/0 is among the most
+  exploited misconfigurations in cloud environments. Range-aware: any range
+  including 3389 counts.
+severity: critical
+resource_type: aws.ec2.security_group
+
+compliance:
+  cis_aws: "5.2"
+
+condition:
+  exists:
+    path: configuration.ingress_rules
+    where:
+      all_of:
+        - check:
+            path: open_to_world
+            operator: is_true
+        - check:
+            path: from_port
+            operator: less_than_or_equal
+            value: 3389
+        - check:
+            path: to_port
+            operator: greater_than_or_equal
+            value: 3389
+
+mission_context: >
+  Windows-based ground systems exposed via RDP to the internet are a direct
+  target for ransomware and credential attacks.
+
+remediation: >
+  Remove the rule allowing 0.0.0.0/0 on port 3389, or restrict the source to a
+  known management CIDR or bastion.
+
+auto_remediable: true

@@ -115,16 +115,21 @@ class ConditionCompiler:
 
     def _compile_any_of(self, conditions: list[Condition], var: str) -> CompiledCondition:
         """Rego ORs by defining the same rule with multiple bodies. We emit a
-        helper rule `H(resource)` with one body per sub-condition, then the
-        caller's statement is just `H(resource)`."""
+        helper rule with one body per sub-condition, then the caller's statement
+        calls that helper with the current variable.
+
+        The helper takes a parameter `x` and compiles all sub-conditions against
+        `x`, so it works correctly regardless of whether the caller passes a
+        top-level `resource` or an `item` from inside an exists block. The call
+        site passes the actual variable in scope (`var`)."""
         helper_name = self._next_helper_name()
         helpers: list[str] = []
 
         for cond in conditions:
-            compiled = self.compile(cond, "resource")
+            compiled = self.compile(cond, "x")
             helpers.extend(compiled.helpers)
             body = "\n".join(f"\t{s}" for s in compiled.statements)
-            helpers.append(f"{helper_name}(resource) if {{\n{body}\n}}")
+            helpers.append(f"{helper_name}(x) if {{\n{body}\n}}")
 
         return CompiledCondition(statements=[f"{helper_name}({var})"], helpers=helpers)
 

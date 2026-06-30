@@ -1,0 +1,38 @@
+id: SG.1
+title: Security group should not allow SSH from the internet
+description: >
+  An ingress rule that exposes port 22 (SSH) to 0.0.0.0/0 invites brute-force
+  and exploitation against any host using the group. The check is range-aware:
+  a rule opening any port range that includes 22 (e.g. 1-1024) counts.
+severity: critical
+resource_type: aws.ec2.security_group
+
+compliance:
+  cis_aws: "5.2"
+
+condition:
+  exists:
+    path: configuration.ingress_rules
+    where:
+      all_of:
+        - check:
+            path: open_to_world
+            operator: is_true
+        - check:
+            path: from_port
+            operator: less_than_or_equal
+            value: 22
+        - check:
+            path: to_port
+            operator: greater_than_or_equal
+            value: 22
+
+mission_context: >
+  Ground-station and mission hosts must never accept SSH directly from the
+  internet. Administrative access belongs behind a bastion or VPN.
+
+remediation: >
+  Remove the rule allowing 0.0.0.0/0 on port 22, or restrict the source to a
+  known management CIDR or bastion security group.
+
+auto_remediable: true

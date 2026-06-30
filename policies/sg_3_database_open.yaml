@@ -1,0 +1,58 @@
+id: SG.3
+title: Security group should not allow database ports from the internet
+description: >
+  An ingress rule exposing a common database port (MySQL 3306, PostgreSQL 5432,
+  SQL Server 1433) to 0.0.0.0/0 puts a data store directly on the internet.
+  Each port is checked range-aware (a wide range that includes the port counts).
+severity: high
+resource_type: aws.ec2.security_group
+
+compliance:
+  cis_aws: "5.2"
+
+condition:
+  exists:
+    path: configuration.ingress_rules
+    where:
+      all_of:
+        - check:
+            path: open_to_world
+            operator: is_true
+        - any_of:
+            - all_of:
+                - check:
+                    path: from_port
+                    operator: less_than_or_equal
+                    value: 3306
+                - check:
+                    path: to_port
+                    operator: greater_than_or_equal
+                    value: 3306
+            - all_of:
+                - check:
+                    path: from_port
+                    operator: less_than_or_equal
+                    value: 5432
+                - check:
+                    path: to_port
+                    operator: greater_than_or_equal
+                    value: 5432
+            - all_of:
+                - check:
+                    path: from_port
+                    operator: less_than_or_equal
+                    value: 1433
+                - check:
+                    path: to_port
+                    operator: greater_than_or_equal
+                    value: 1433
+
+mission_context: >
+  Mission data stores must never be reachable from the public internet.
+  Database access belongs strictly within the VPC.
+
+remediation: >
+  Remove the rule allowing 0.0.0.0/0 on the database port, or restrict the
+  source to the application security group within the VPC.
+
+auto_remediable: true

@@ -1,0 +1,27 @@
+id: IAM.2
+title: IAM user should have MFA enabled
+description: >
+  An IAM user without MFA is protected by a password alone, which is vulnerable
+  to phishing and credential stuffing. Console access without a second factor is
+  a standing compromise risk.
+severity: high
+resource_type: aws.iam.user
+
+compliance:
+  cis_aws: "1.10"
+
+condition:
+  check:
+    path: configuration.mfa_enabled
+    operator: is_false
+
+mission_context: >
+  Mission control and engineering access must require a second factor. A
+  single-factor user is one successful phish away from an attacker holding
+  legitimate credentials.
+
+remediation: >
+  Enroll an MFA device for the user. For keys-only service accounts with no
+  console login, consider whether the account needs a password at all.
+
+auto_remediable: false

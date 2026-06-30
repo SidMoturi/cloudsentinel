@@ -54,10 +54,10 @@ def test_any_of_creates_helper_with_multiple_bodies():
         ]
     )
     rego = compile_policy(_policy_with_condition(cond))
-    # Helper called from main rule
+    # Helper called from main rule, passing the current variable
     assert "p_test_1_h1(resource)" in rego
-    # Two separate helper bodies (Rego OR)
-    assert rego.count("p_test_1_h1(resource) if {") == 2
+    # Two separate helper bodies (Rego OR), each taking neutral param x
+    assert rego.count("p_test_1_h1(x) if {") == 2
 
 
 def test_exists_iterates_array():
@@ -79,5 +79,5 @@ def test_real_s3_policy_loads_and_compiles():
     rego = compile_policy(policy)
     assert policy.id == "S3.1"
     assert "violations contains v if {" in rego
-    # The any_of of 5 checks -> one helper with 5 bodies
-    assert rego.count("p_s3_1_h1(resource) if {") == 5
+    # The any_of of 5 checks -> one helper with 5 bodies (neutral param x)
+    assert rego.count("p_s3_1_h1(x) if {") == 5

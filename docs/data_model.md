@@ -71,3 +71,23 @@ The consequence we accept: a finding is only fully interpretable alongside the s
 | `severity` | The policy's declared severity. |
 | `risk_score` | Contextual 1-10 score (Week 8). |
 | `detected_at` | Timestamp. |
+
+## Planned: finding context enrichment (presentation layer)
+
+Findings stay lean (references only). But when a finding is *displayed* (report or
+dashboard), the presentation layer joins it back to its snapshot resource and
+surfaces the facts a human needs to judge it, without the policy or the finding
+having to carry that context.
+
+Example: IAM.2 flags a user with no MFA. At display time, the presentation layer
+inspects the resource and shows supporting facts: whether the user has ever used
+a console password (`password_last_used`), whether it has access keys, etc. From
+those, a user without a console password and only access keys reads as a likely
+service account. The tool does not *decide* whether that's acceptable; it gives
+the user the information to decide.
+
+This generalizes: every finding gets enriched with the relevant resource facts at
+display time. The policy's job is detection; the presentation layer's job is
+context. This keeps detection logic simple and findings lean while still giving
+users meaningful, actionable information. Built when the report/dashboard output
+layer is built.
