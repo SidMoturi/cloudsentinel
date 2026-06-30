@@ -43,12 +43,16 @@ class ScanResult:
     def __init__(self, account_id: str):
         self.account_id = account_id
         self.scanned_at = datetime.now(timezone.utc)
+        # Stable, human-readable ID for this snapshot. Findings reference this,
+        # so it needs to be unambiguous. Format: <account>-<UTC timestamp>.
+        self.snapshot_id = f"{account_id}-{self.scanned_at.strftime('%Y%m%dT%H%M%SZ')}"
         self.resources: list[Resource] = []
         self.errors: dict[str, str] = {}
         self.counts: dict[str, int] = {}
 
     def to_dict(self) -> dict:
         return {
+            "snapshot_id": self.snapshot_id,
             "account_id": self.account_id,
             "scanned_at": self.scanned_at.isoformat(),
             "resource_count": len(self.resources),

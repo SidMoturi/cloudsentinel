@@ -1,0 +1,42 @@
+id: S3.1
+title: S3 bucket should block all public access
+description: >
+  Buckets without all four public access block settings enabled can be exposed
+  to the internet through ACLs or bucket policies.
+severity: high
+resource_type: aws.s3.bucket
+
+compliance:
+  cis_aws: "2.1.5"
+
+condition:
+  any_of:
+    - check:
+        path: configuration.public_access_block
+        operator: is_null
+    - check:
+        path: configuration.public_access_block.BlockPublicAcls
+        operator: not_equals
+        value: true
+    - check:
+        path: configuration.public_access_block.BlockPublicPolicy
+        operator: not_equals
+        value: true
+    - check:
+        path: configuration.public_access_block.IgnorePublicAcls
+        operator: not_equals
+        value: true
+    - check:
+        path: configuration.public_access_block.RestrictPublicBuckets
+        operator: not_equals
+        value: true
+
+mission_context: >
+  Telemetry and mission data stored in S3 must never be reachable from the public
+  internet. A single misconfigured bucket can leak flight data or ground-system
+  credentials.
+
+remediation: >
+  Enable all four Block Public Access settings on the bucket.
+
+auto_remediable: true
