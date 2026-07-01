@@ -1,0 +1,40 @@
+id: S3.2
+title: S3 bucket policy should not grant access to all principals
+description: >
+  A bucket policy statement with Effect Allow and Principal "*" grants access to
+  everyone, a direct public-exposure path independent of the public access block.
+  A bucket can have public access block on and still expose data via such a policy.
+severity: high
+resource_type: aws.s3.bucket
+
+compliance:
+  cis_aws: "2.1.5"
+
+condition:
+  exists:
+    path: configuration.policy_statements
+    where:
+      all_of:
+        - check:
+            path: Effect
+            operator: equals
+            value: Allow
+        - any_of:
+            - check:
+                path: Principal
+                operator: equals
+                value: "*"
+            - check:
+                path: Principal.AWS
+                operator: equals
+                value: "*"
+
+mission_context: >
+  Mission data buckets must never grant access to all principals. A wildcard
+  principal in a bucket policy is public exposure by another name.
+
+remediation: >
+  Remove the statement granting Principal "*", or scope it to specific accounts,
+  roles, or users that require access.
+
+auto_remediable: false

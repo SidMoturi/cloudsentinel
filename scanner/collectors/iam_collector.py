@@ -11,6 +11,7 @@ one place. But IAM list calls are paginated, so we use paginators throughout.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from urllib.parse import unquote
 
 from scanner.aws_client import AwsClientFactory
@@ -130,6 +131,9 @@ def collect_users(factory: AwsClientFactory) -> list[Resource]:
                                 "id": k["AccessKeyId"],
                                 "status": k["Status"],
                                 "created": k["CreateDate"].isoformat(),
+                                "age_days": (
+                                    datetime.now(timezone.utc) - k["CreateDate"]
+                                ).days,
                             }
                             for k in access_keys
                         ],

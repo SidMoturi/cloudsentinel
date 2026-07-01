@@ -1,0 +1,25 @@
+id: S3.3
+title: S3 bucket should have access logging enabled
+description: >
+  A bucket without server access logging leaves no audit trail of who accessed
+  its objects, which cripples breach investigation and forensics.
+severity: low
+resource_type: aws.s3.bucket
+
+compliance:
+  cis_aws: "2.1.2"
+
+condition:
+  check:
+    path: configuration.logging
+    operator: is_null
+
+mission_context: >
+  Mission data access must be auditable. Without access logs there is no way to
+  reconstruct who read sensitive telemetry or configuration during an incident.
+
+remediation: >
+  Enable server access logging on the bucket, directing logs to a dedicated
+  logging bucket.
+
+auto_remediable: false

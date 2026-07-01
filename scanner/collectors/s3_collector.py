@@ -10,6 +10,8 @@ configuration which requires the correct regional client.
 
 from __future__ import annotations
 
+import json
+
 from botocore.exceptions import ClientError
 
 from scanner.aws_client import AwsClientFactory
@@ -81,6 +83,10 @@ def _get_bucket_config(s3_client, bucket_name: str) -> dict:
     config["policy"] = _safe_call(
         lambda: s3_client.get_bucket_policy(Bucket=bucket_name).get("Policy")
     )
+    # Parse the raw policy JSON string into a list of statements so policies can
+    # inspect them directly. Statement can be a single object or a list; normalize
+    # to always be a list. Empty list when there's no bucket policy.
+    config["policy_statements"] = _parse_policy_statements(config["policy"])
     config["acl"] = _safe_call(
         lambda: s3_client.get_bucket_acl(Bucket=bucket_name)
     )
@@ -88,6 +94,20 @@ def _get_bucket_config(s3_client, bucket_name: str) -> dict:
     config["_tags"] = normalize_tags(tags) if tags else {}
 
     return config
+
+
+def _parse_policy_statements(policy_json: str | None) -> list:
+    """Parse a bucket policy JSON string into a normalized list of statements."""
+    if not policy_json:
+        return []
+    try:
+        doc = json.loads(policy_json)
+    except (json.JSONDecodeError, TypeError):
+        return []
+    statements = doc.get("Statement", [])
+    if isinstance(statements, dict):
+        return [statements]
+    return statements if isinstance(statements, list) else []
 
 
 def _safe_call(fn):

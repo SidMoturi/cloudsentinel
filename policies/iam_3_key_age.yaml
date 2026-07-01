@@ -1,0 +1,34 @@
+id: IAM.3
+title: IAM access keys should be rotated within 90 days
+description: >
+  A user with an active access key older than 90 days is carrying a stale
+  long-lived credential. The longer a key lives, the more places it leaks to.
+severity: medium
+resource_type: aws.iam.user
+
+compliance:
+  cis_aws: "1.14"
+
+condition:
+  exists:
+    path: configuration.access_keys
+    where:
+      all_of:
+        - check:
+            path: status
+            operator: equals
+            value: Active
+        - check:
+            path: age_days
+            operator: greater_than
+            value: 90
+
+mission_context: >
+  Long-lived static credentials for mission systems must be rotated regularly.
+  A key that never rotates is a permanent liability if it is ever exposed.
+
+remediation: >
+  Rotate the access key: create a new key, update systems to use it, then
+  deactivate and delete the old one.
+
+auto_remediable: false
