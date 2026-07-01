@@ -68,8 +68,9 @@ def test_exists_iterates_array():
         }
     )
     rego = compile_policy(_policy_with_condition(cond))
-    assert "some item in resource.configuration.ingress_rules" in rego
-    assert "item.open_to_world == true" in rego
+    # Uniquely-named loop var, helper operates on its `scope` parameter
+    assert "some item1 in scope.configuration.ingress_rules" in rego
+    assert "item1.open_to_world == true" in rego
 
 
 def test_real_s3_policy_loads_and_compiles():
@@ -81,3 +82,23 @@ def test_real_s3_policy_loads_and_compiles():
     assert "violations contains v if {" in rego
     # The any_of of 5 checks -> one helper with 5 bodies (neutral param x)
     assert rego.count("p_s3_1_h1(x) if {") == 5
+
+
+def test_nested_exists_uses_distinct_loop_variables():
+    """Regression test: an exists inside an exists must use distinct loop vars
+    and thread each helper's scope parameter correctly, or the inner loop
+    collides with the outer one."""
+    inner = Condition(
+        exists={
+            "path": "document.Statement",
+            "where": Condition(check=Check(path="Effect", operator=Operator.equals, value="Allow")),
+        }
+    )
+    outer = Condition(exists={"path": "configuration.attached_policies", "where": inner})
+    rego = compile_policy(_policy_with_condition(outer))
+
+    # Two distinct loop variables, not both "item".
+    assert "some item1 in scope.configuration.attached_policies" in rego
+    assert "some item2 in scope.document.Statement" in rego
+    # The inner helper is called with the outer loop variable.
+    assert "item2.Effect == \"Allow\"" in rego

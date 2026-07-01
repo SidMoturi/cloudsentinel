@@ -40,10 +40,17 @@ class ConditionCompiler:
         # Sanitize the policy id into something usable in a Rego identifier.
         self.prefix = "p_" + policy_id.lower().replace(".", "_").replace("-", "_")
         self._helper_counter = 0
+        self._iter_counter = 0
 
     def _next_helper_name(self) -> str:
         self._helper_counter += 1
         return f"{self.prefix}_h{self._helper_counter}"
+
+    def _next_iter_var(self) -> str:
+        """A unique loop variable name for each exists, so nested exists don't
+        collide. First level gets item1, nested gets item2, etc."""
+        self._iter_counter += 1
+        return f"item{self._iter_counter}"
 
     def compile(self, condition: Condition, var: str = "resource") -> CompiledCondition:
         """Compile a condition against a given Rego variable name."""
@@ -147,19 +154,28 @@ class ConditionCompiler:
 
     def _compile_exists(self, exists: ExistsCheck, var: str) -> CompiledCondition:
         """Compile to a helper rule that iterates the array and applies `where`
-        to each element. True if any element matches."""
-        helper_name = self._next_helper_name()
-        array_ref = self._path_to_ref(exists.path, var)
+        to each element. True if any element matches.
 
-        # Inside the helper, each element is bound to `item` and `where` is
-        # compiled against that.
-        inner = self.compile(exists.where, "item")
-        body_lines = [f"\tsome item in {array_ref}"]
+        The helper takes a neutral parameter `scope` (the object holding the
+        array), so it works whether called with a top-level resource or a nested
+        element. The loop variable is uniquely named (item1, item2, ...) so that
+        nested exists never collide. `where` is compiled against that unique
+        loop variable.
+        """
+        helper_name = self._next_helper_name()
+        iter_var = self._next_iter_var()
+
+        # The array lives on the helper's parameter, `scope`.
+        array_ref = self._path_to_ref(exists.path, "scope")
+
+        # Each element is bound to the unique iter_var; compile `where` against it.
+        inner = self.compile(exists.where, iter_var)
+        body_lines = [f"\tsome {iter_var} in {array_ref}"]
         body_lines.extend(f"\t{s}" for s in inner.statements)
         body = "\n".join(body_lines)
 
         helpers = list(inner.helpers)
-        helpers.append(f"{helper_name}(resource) if {{\n{body}\n}}")
+        helpers.append(f"{helper_name}(scope) if {{\n{body}\n}}")
         return CompiledCondition(statements=[f"{helper_name}({var})"], helpers=helpers)
 
     # ---- helpers ------------------------------------------------------------

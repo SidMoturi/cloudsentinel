@@ -1,0 +1,86 @@
+id: IAM.1
+title: IAM principal should not have full wildcard admin permissions
+description: >
+  A policy statement granting Action "*" on Resource "*" with Effect Allow is
+  full administrative access. If the principal's credentials are compromised, the
+  attacker controls the entire account. Checks both inline and attached managed
+  policies. Action and Resource may be a single string or a list; both are handled.
+severity: critical
+resource_type: aws.iam.role
+
+compliance:
+  cis_aws: "1.16"
+
+condition:
+  any_of:
+    # Branch 1: an inline policy statement granting *:*
+    - exists:
+        path: configuration.inline_policies
+        where:
+          exists:
+            path: document.Statement
+            where:
+              all_of:
+                - check:
+                    path: Effect
+                    operator: equals
+                    value: Allow
+                - any_of:
+                    - check:
+                        path: Action
+                        operator: equals
+                        value: "*"
+                    - check:
+                        path: Action
+                        operator: contains
+                        value: "*"
+                - any_of:
+                    - check:
+                        path: Resource
+                        operator: equals
+                        value: "*"
+                    - check:
+                        path: Resource
+                        operator: contains
+                        value: "*"
+    # Branch 2: an attached managed policy statement granting *:*
+    - exists:
+        path: configuration.attached_policies
+        where:
+          exists:
+            path: document.Statement
+            where:
+              all_of:
+                - check:
+                    path: Effect
+                    operator: equals
+                    value: Allow
+                - any_of:
+                    - check:
+                        path: Action
+                        operator: equals
+                        value: "*"
+                    - check:
+                        path: Action
+                        operator: contains
+                        value: "*"
+                - any_of:
+                    - check:
+                        path: Resource
+                        operator: equals
+                        value: "*"
+                    - check:
+                        path: Resource
+                        operator: contains
+                        value: "*"
+
+mission_context: >
+  No principal in a mission environment should hold unrestricted admin. A single
+  compromised credential with *:* access means total account takeover, including
+  the ability to disable logging, tamper with systems, or halt operations.
+
+remediation: >
+  Replace the wildcard grant with least-privilege permissions scoped to the
+  specific actions and resources the principal actually needs.
+
+auto_remediable: false
