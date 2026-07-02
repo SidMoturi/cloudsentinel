@@ -24,6 +24,7 @@ import yaml
 
 from engine.compiler import SHARED_PACKAGE, compile_bundle, compile_policy_standalone
 from engine.models import Finding, Policy, Severity
+from engine.scorer import score_finding
 
 
 class PolicyLoadError(Exception):
@@ -84,23 +85,28 @@ def evaluate(snapshot_path: Path, policy_dir: Path, opa_binary: str = "opa") -> 
     # 3. Build the merged bundle.
     bundle_rego = compile_bundle(policies)
 
-    # Read snapshot_id so findings can reference it.
+    # Read snapshot_id so findings can reference it, and build a lookup from
+    # resource_id to its context signals so findings can be scored.
     snapshot = json.loads(snapshot_path.read_text())
     snapshot_id = snapshot.get("snapshot_id", "unknown-snapshot")
+    context_by_resource = {
+        r["resource_id"]: r.get("context", {}) for r in snapshot.get("resources", [])
+    }
 
     # 4. Invoke OPA against a temp bundle file.
     raw_violations = _run_opa(opa_binary, bundle_rego, snapshot_path)
 
-    # 6. Build findings.
+    # 6. Build findings, scoring each against its resource's context.
     for v in raw_violations:
-        result.findings.append(
-            Finding(
-                snapshot_id=snapshot_id,
-                resource_id=v["resource_id"],
-                policy_id=v["policy_id"],
-                severity=Severity(v["severity"]),
-            )
+        finding = Finding(
+            snapshot_id=snapshot_id,
+            resource_id=v["resource_id"],
+            policy_id=v["policy_id"],
+            severity=Severity(v["severity"]),
         )
+        context = context_by_resource.get(finding.resource_id, {})
+        finding.risk_score, finding.risk_breakdown = score_finding(finding, context)
+        result.findings.append(finding)
 
     return result
 

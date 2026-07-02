@@ -69,19 +69,16 @@ def main() -> int:
         print("No violations found.")
         return 0
 
-    # Group findings by severity, most severe first.
-    by_sev: dict[Severity, list] = {s: [] for s in SEVERITY_ORDER}
-    for f in result.findings:
-        by_sev[f.severity].append(f)
+    # Sort findings by risk score, highest first. This is the point of scoring:
+    # the most important findings rise to the top regardless of policy severity.
+    ranked = sorted(result.findings, key=lambda f: f.risk_score or 0, reverse=True)
 
-    for sev in SEVERITY_ORDER:
-        group = by_sev[sev]
-        if not group:
-            continue
-        print(f"{sev.value.upper()} ({len(group)})")
-        for f in group:
-            print(f"  [{f.policy_id}] {f.resource_id}")
-        print()
+    print("Findings by risk score (highest first):\n")
+    for f in ranked:
+        breakdown = " + ".join(f.risk_breakdown)
+        print(f"  [{f.risk_score:>2}/10] {f.severity.value:8} [{f.policy_id}] {f.resource_id}")
+        print(f"         {breakdown}")
+    print()
 
     return 0
 

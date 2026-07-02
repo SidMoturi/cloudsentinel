@@ -33,6 +33,7 @@ class Resource(BaseModel):
     tags: dict[str, str] = Field(default_factory=dict)
     configuration: dict[str, Any] = Field(default_factory=dict)
     relationships: list[str] = Field(default_factory=list)
+    context: dict[str, Any] = Field(default_factory=dict)
     collected_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 

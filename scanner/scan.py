@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from scanner.aws_client import AwsClientFactory
+from scanner.context_signals import compute_signals
 from scanner.collectors import (
     ec2_collector,
     iam_collector,
@@ -75,5 +76,10 @@ def scan_account(factory: AwsClientFactory) -> ScanResult:
             # Record the failure but keep scanning the other resource types.
             result.errors[name] = f"{type(e).__name__}: {e}"
             result.counts[name] = 0
+
+    # Stamp context signals (exposure/sensitivity/blast radius) onto every
+    # resource once, so the policy engine and risk scorer read one source.
+    for resource in result.resources:
+        resource.context = compute_signals(resource)
 
     return result

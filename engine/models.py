@@ -143,7 +143,8 @@ class Finding(BaseModel):
     resource_id: str
     policy_id: str
     severity: Severity
-    risk_score: int | None = None  # populated in Week 8
+    risk_score: int | None = None  # populated by the scorer
+    risk_breakdown: list[str] = Field(default_factory=list)
     detected_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
