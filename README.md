@@ -1,97 +1,114 @@
 # CloudSentinel
 
-An open-source Cloud Security Posture Management (CSPM) tool for AWS. CloudSentinel scans a cloud environment, detects misconfigurations before they become breaches, scores each finding by contextual risk, and either auto-remediates or routes it for approval depending on severity.
+**An open-source Cloud Security Posture Management (CSPM) tool for AWS.** CloudSentinel scans an AWS account, detects misconfigurations before they become breaches, scores each finding by contextual risk, and connects related findings into **attack paths** — the toxic combinations that turn small mistakes into full account compromise.
 
-It is a transparent, self-hosted alternative to commercial CSPM platforms like Wiz, Orca, and Prisma Cloud, built for teams that want full control and auditability over their security tooling rather than a black-box SaaS.
+It's a transparent, self-hostable alternative to commercial CSPM platforms like Wiz, Orca, and Prisma Cloud, built to be read, audited, and extended rather than treated as a black box.
 
-## Why this exists
+![CloudSentinel dashboard showing security posture, severity breakdown, and a detected attack path](docs/images/dashboard-overview.png)
 
-Most cloud breaches do not come from sophisticated exploits. They come from misconfiguration: a public S3 bucket, an over-permissioned IAM role, a database exposed to the internet. Commercial CSPM tools catch these well but cost from tens of thousands to hundreds of thousands of dollars a year and run as closed SaaS, so you cannot inspect how they reach a verdict.
+---
 
-CloudSentinel fills the gap: a CSPM you can read, audit, self-host, and extend, with security rules written as version-controlled policy-as-code instead of hidden inside a vendor platform.
+## What makes it notable
 
-## What it does
+- **Attack-path detection.** Most scanners give you a flat list of individual problems. CloudSentinel builds a graph of resource relationships and finds the chains an attacker would actually walk — e.g. *internet → open security group → EC2 instance → admin role* — and surfaces them as their own critical category. This is the "toxic combination" model that separates a serious CSPM from a checklist.
 
-- Scans S3, IAM, EC2, security groups, and RDS through read-only AWS APIs (agentless).
-- Evaluates each resource against a policy library written in a simple YAML schema that compiles to Rego and runs on Open Policy Agent.
-- Scores every finding 1 to 10 based on exposure, data sensitivity, and blast radius, rather than a flat pass or fail.
-- Detects changes in real time via EventBridge, not just on a schedule.
-- Auto-remediates safe findings and routes risky ones for human approval.
-- Visualizes posture and attack paths in a React dashboard.
-- Deploys into any AWS account with a single AWS CDK command.
+- **Policy-as-code with a custom DSL.** Security rules are written in a simple YAML schema that **compiles to Rego and runs on Open Policy Agent** (the same engine Wiz and Prisma Cloud use). Analysts author rules without ever learning Rego; the engine gets OPA's battle-tested evaluation.
 
-## Architecture
+- **Contextual risk scoring.** Findings aren't flat labels. Each gets a 1–10 score derived from the policy's base severity plus the resource's real context (internet exposure, data sensitivity, blast radius), and every score ships with a transparent breakdown of how it was computed.
 
-CloudSentinel is a pipeline with one branch. An on-demand scan and a real-time change event both feed the same policy engine, so detection logic is written once and reused. See `docs/architecture.md` for the full description and `docs/architecture.drawio` for the editable diagram.
+- **One-button experience.** A FastAPI backend and a React "mission-control" dashboard turn the whole pipeline into a single click: scan the account, evaluate every policy, score and rank the findings, detect attack paths, and render it all.
 
-## Project status
+---
 
-Active development, built over a structured multi-week plan.
+## How it looks
 
-| Component | Status |
+Findings are ranked by risk, and each one explains what's wrong, how to fix it, and exactly why it was scored the way it was.
+
+![An expanded S3 and security-group finding showing description, remediation, and risk breakdown](docs/images/findings-detail.png)
+
+![An expanded IAM admin finding and the ranked findings list](docs/images/findings-iam.png)
+
+---
+
+## How it works
+
+CloudSentinel is a pipeline with one branch:
+
+```
+AWS account
+    │  (read-only scan, Boto3)
+    ▼
+Scanner ──► normalized resource snapshot
+    │
+    ├──► Policy engine (YAML → Rego → OPA) ──► findings
+    │           │
+    │           ▼
+    │      Risk scorer ──► scored, ranked findings
+    │
+    └──► Attack-path graph ──► toxic combinations
+                    │
+                    ▼
+        FastAPI backend ──► React dashboard
+```
+
+- **Scanner** (`scanner/`) — collects S3, IAM, EC2, security groups, and RDS through read-only AWS APIs and normalizes every resource into one consistent shape.
+- **Policy engine** (`engine/compiler.py`, `engine/runner.py`) — compiles YAML policies to Rego and evaluates them through OPA.
+- **Risk scorer** (`engine/scorer.py`) — turns flat severities into contextual 1–10 scores with breakdowns.
+- **Attack-path graph** (`engine/graph.py`) — builds a directed relationship graph with NetworkX and detects internet-to-admin attack chains.
+- **API + dashboard** (`api/`, `dashboard/`) — a FastAPI backend and a React front end.
+
+## Policy coverage
+
+Twelve policies across the highest-impact misconfiguration areas, each mapped to a CIS AWS Benchmark control:
+
+| Area | Policies |
 |---|---|
-| Multi-resource scanner (S3, IAM, EC2, SG, RDS) | Built |
-| Normalized data model | Built |
-| Policy engine (YAML to Rego on OPA) | In progress |
-| Risk scoring | Planned |
-| Real-time detection (EventBridge + Lambda) | Planned |
-| Auto-remediation | Planned |
-| Attack-path graph | Planned |
-| React dashboard | Planned |
-| CDK deployment | Planned |
+| S3 | public access, wildcard bucket policy, missing access logging |
+| IAM | wildcard admin, missing MFA, stale access keys, orphaned credentials |
+| Security groups | open SSH, open RDP, open database ports, all-ports-open |
+| RDS | public accessibility |
 
-## Quick start
+Adding a policy is writing one YAML file — no code changes.
 
-Requirements: Python 3.11+, AWS CLI v2 configured with read-only credentials (the `SecurityAudit` managed policy is sufficient).
+## Tech stack
 
-```bash
-git clone <your-repo-url>
-cd cloudsentinel
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-```
+Python · Boto3 · Open Policy Agent (Rego) · FastAPI · NetworkX · React · Vite
 
-Run a full account scan and write a snapshot:
+## Running it locally
+
+Requirements: Python 3.11+, Node 18+, the OPA binary, and AWS credentials with the `SecurityAudit` managed policy.
 
 ```bash
-python3 scripts/scan_account.py --profile <your-aws-profile> --output snapshot.json
+# backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]" fastapi uvicorn networkx
+uvicorn api.server:app --reload --port 8000
+
+# frontend (second terminal)
+cd dashboard && npm install && npm run dev
 ```
 
-The snapshot is a normalized inventory of your account's security-relevant configuration. It is the input every other component consumes.
+Open http://localhost:5173 and click **Run scan**.
 
-Run the tests (these use mocked AWS, so no real account or credentials needed):
+You can also run it headless from the CLI:
 
 ```bash
-pytest tests/ -v
+python3 scripts/evaluate.py --scan --profile <your-aws-profile>
 ```
 
-## Repository layout
+## Design notes
 
-```
-scanner/        Resource collectors and the scan orchestrator
-  collectors/   One module per AWS service
-  models.py     The normalized Resource model
-  scan.py       Runs all collectors into one snapshot
-policies/       YAML policy library (in progress)
-engine/         Policy evaluation engine (in progress)
-api/            Backend API (planned)
-dashboard/      React dashboard (planned)
-infrastructure/ AWS CDK deployment (planned)
-scripts/        CLI entry points
-tests/          Test suite
-docs/           Design documents and architecture
-```
+The reasoning behind the major design decisions lives in `docs/`:
 
-## Design documents
+- `policy_schema.md` — the YAML-to-Rego DSL and why it compiles rather than interprets
+- `risk_scoring.md` — the scoring model and why the weights are what they are
+- `threat_model.md` — the policy set and the threat each control addresses
+- `architecture.md` / `data_model.md` — how the pieces fit and the normalized resource shape
 
-The thinking behind CloudSentinel lives in `docs/`:
+## Status
 
-- `architecture.md` — how the components fit together
-- `data_model.md` — the normalized resource model and findings model
-- `policy_schema.md` — the YAML policy format and why it compiles to Rego
-- `threat_model.md` — the v1 policy set, each mapped to a CIS control
+Built as a solo project. The detection engine, risk scoring, dashboard, and attack-path graph are complete and working against live AWS accounts. Natural next steps: real-time detection via EventBridge, auto-remediation workflows, and expanded permission-graph analysis.
 
 ## License
 
-MIT (to be added).
+MIT
