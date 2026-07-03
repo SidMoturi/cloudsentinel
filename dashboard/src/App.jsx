@@ -161,7 +161,11 @@ function FindingRow({ f }) {
         <div className="sev-tag">{f.severity}</div>
         <div>
           <div className="finding-policy">{f.policy_id}</div>
-          <div className="finding-resource">{f.resource_id}</div>
+          <div className="finding-resource">
+            {f.grouped
+              ? `${f.resource_count} resources affected`
+              : f.resource_id}
+          </div>
         </div>
         <div className="chev">▶</div>
       </div>
@@ -185,6 +189,16 @@ function FindingRow({ f }) {
               ))}
             </div>
           </div>
+          {f.grouped ? (
+            <div className="detail-row">
+              <div className="detail-label">Affected resources ({f.resource_count})</div>
+              <div className="grouped-resources">
+                {f.grouped_resource_ids.map((rid, i) => (
+                  <span className="grouped-resource" key={i}>{rid}</span>
+                ))}
+              </div>
+            </div>
+          ) : null}
           {f.mission_context ? (
             <div className="detail-row">
               <div className="detail-context">{f.mission_context}</div>

@@ -151,6 +151,8 @@ body {
 .breakdown-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .pill { font-family: var(--mono); font-size: 11px; color: var(--text-dim); background: var(--panel-raised); border: 1px solid var(--line-bright); padding: 3px 9px; border-radius: 3px; }
 .detail-context { font-size: 12px; color: var(--text-faint); font-style: italic; line-height: 1.5; border-left: 2px solid var(--line-bright); padding-left: 12px; }
+.grouped-resources { display: flex; flex-direction: column; gap: 4px; }
+.grouped-resource { font-family: var(--mono); font-size: 12px; color: var(--text-dim); }
 
 /* Empty / loading states */
 .empty { text-align: center; padding: 70px 20px; }

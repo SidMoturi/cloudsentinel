@@ -1,0 +1,44 @@
+id: SG.5
+title: Default security group should restrict all traffic
+description: >
+  Every VPC has a default security group. Any resource launched without an
+  explicitly assigned security group inherits it, so if the default group allows
+  traffic, resources can silently gain access nobody intended. Best practice is
+  for the default group to carry no rules at all, so accidents fail closed.
+severity: medium
+resource_type: aws.ec2.security_group
+
+compliance:
+  cis_aws: "5.4"
+
+condition:
+  all_of:
+    - check:
+        path: name
+        operator: equals
+        value: default
+    - any_of:
+        - check:
+            path: configuration.ingress_rule_count
+            operator: greater_than
+            value: 0
+        - check:
+            path: configuration.egress_rule_count
+            operator: greater_than
+            value: 0
+
+mission_context: >
+  In a mission environment, resources must never inherit network access by
+  accident. The default security group should be locked down so that an
+  unconfigured resource fails closed rather than silently gaining connectivity.
+
+remediation: >
+  Remove all ingress and egress rules from the default security group. Assign
+  purpose-built security groups to resources explicitly instead of relying on
+  the default.
+
+auto_remediable: false
+
+# The default-SG issue is the same habit repeated per region; group into one
+# finding rather than flooding the list with near-identical rows.
+group_findings: true

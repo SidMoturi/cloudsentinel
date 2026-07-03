@@ -59,16 +59,16 @@ Scanner ──► normalized resource snapshot
 
 ## Policy coverage
 
-Twelve policies across the highest-impact misconfiguration areas, each mapped to a CIS AWS Benchmark control:
+Thirteen policies across the highest-impact misconfiguration areas, each mapped to a CIS AWS Benchmark control:
 
 | Area | Policies |
 |---|---|
 | S3 | public access, wildcard bucket policy, missing access logging |
 | IAM | wildcard admin, missing MFA, stale access keys, orphaned credentials |
-| Security groups | open SSH, open RDP, open database ports, all-ports-open |
+| Security groups | open SSH, open RDP, open database ports, all-ports-open, permissive default group |
 | RDS | public accessibility |
 
-Adding a policy is writing one YAML file — no code changes.
+Adding a policy is writing one YAML file — no code changes. Policies can also opt into finding grouping (`group_findings: true`), so an issue that recurs across many interchangeable resources — like the default security group in every region — collapses into a single finding instead of flooding the list.
 
 ## Tech stack
 

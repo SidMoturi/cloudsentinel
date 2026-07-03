@@ -38,6 +38,10 @@ def collect_security_groups(factory: AwsClientFactory) -> list[Resource]:
                             "vpc_id": sg.get("VpcId"),
                             "ingress_rules": _normalize_rules(sg.get("IpPermissions", [])),
                             "egress_rules": _normalize_rules(sg.get("IpPermissionsEgress", [])),
+                            # Derived counts so policies can check emptiness with
+                            # the numeric operators (same pattern as key age_days).
+                            "ingress_rule_count": len(sg.get("IpPermissions", [])),
+                            "egress_rule_count": len(sg.get("IpPermissionsEgress", [])),
                         },
                     )
                 )

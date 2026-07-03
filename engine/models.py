@@ -124,6 +124,7 @@ class Policy(BaseModel):
     condition: Condition
     remediation: str
     auto_remediable: bool = False
+    group_findings: bool = False
     compliance: Compliance | None = None
     mission_context: str | None = None
 

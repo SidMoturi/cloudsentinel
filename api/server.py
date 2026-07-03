@@ -78,6 +78,38 @@ def _posture(findings: list[dict]) -> dict:
     return {"score": score, "breakdown": breakdown}
 
 
+def _group_findings(findings: list[dict], policy_by_id: dict) -> list[dict]:
+    """Collapse findings for policies with group_findings=true into one entry.
+
+    Non-grouped policies pass through unchanged (each resource stays its own
+    finding). Grouped policies become a single finding carrying the resource
+    count and the list of affected resource ids, and count once toward scoring.
+    """
+    grouped: dict[str, dict] = {}
+    result: list[dict] = []
+
+    for f in findings:
+        policy = policy_by_id.get(f["policy_id"])
+        if policy and policy.group_findings:
+            if f["policy_id"] not in grouped:
+                # First occurrence becomes the representative entry.
+                entry = dict(f)
+                entry["grouped"] = True
+                entry["resource_count"] = 1
+                entry["grouped_resource_ids"] = [f["resource_id"]]
+                grouped[f["policy_id"]] = entry
+                result.append(entry)
+            else:
+                entry = grouped[f["policy_id"]]
+                entry["resource_count"] += 1
+                entry["grouped_resource_ids"].append(f["resource_id"])
+        else:
+            f["grouped"] = False
+            result.append(f)
+
+    return result
+
+
 def _run_scan_and_evaluate() -> dict:
     factory = AwsClientFactory(profile_name=AWS_PROFILE)
     scan_result = scan_account(factory)
@@ -116,6 +148,13 @@ def _run_scan_and_evaluate() -> dict:
                 ),
             }
         )
+
+    # Collapse findings for policies that opted into grouping (group_findings:
+    # true). These are the same issue repeated across interchangeable resources
+    # (e.g. the default security group in every region), so we show one entry
+    # with a resource count instead of flooding the list. Each group penalizes
+    # the posture score once, not once per resource.
+    findings = _group_findings(findings, policy_by_id)
     findings.sort(key=lambda f: f["risk_score"], reverse=True)
 
     # Build the attack-path graph from the same snapshot and detect toxic

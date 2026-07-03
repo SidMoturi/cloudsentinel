@@ -102,3 +102,15 @@ def test_nested_exists_uses_distinct_loop_variables():
     assert "some item2 in scope.document.Statement" in rego
     # The inner helper is called with the outer loop variable.
     assert "item2.Effect == \"Allow\"" in rego
+
+
+def test_sg5_default_policy_compiles():
+    import yaml
+    from engine.models import Policy
+    from engine.compiler import compile_policy_standalone
+    p = Policy(**yaml.safe_load(open("policies/sg_5_default_allows_traffic.yaml")))
+    rego = compile_policy_standalone(p)
+    assert p.id == "SG.5"
+    assert 'resource.name == "default"' in rego
+    assert "ingress_rule_count > 0" in rego
+    assert "egress_rule_count > 0" in rego
