@@ -22,3 +22,6 @@ scan_output/
 
 # OS
 .DS_Store
+snapshot.json
+*.snapshot.json
+node_modules/
