@@ -111,4 +111,4 @@ Built as a solo project. The detection engine, risk scoring, dashboard, and atta
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).
