@@ -46,7 +46,10 @@ def main() -> int:
 
     print(f"Account: {account_id}\n")
 
-    resources = collect_buckets(factory)
+    errors: dict[str, str] = {}
+    resources = collect_buckets(factory, errors)
+    for what, why in errors.items():
+        print(f"  couldn't read {what}: {why}", file=sys.stderr)
     print(f"Found {len(resources)} bucket(s):\n")
 
     for r in resources:

@@ -56,7 +56,9 @@ export default function App() {
         </span>
       </div>
 
-      {summary ? <Console summary={summary} /> : null}
+      {summary && data.not_checked?.length > 0 ? <NotChecked items={data.not_checked} /> : null}
+
+      {summary ? <Console summary={summary} isComplete={!data.not_checked?.length} /> : null}
 
       {summary && data.attack_paths && data.attack_paths.length > 0 ? (
         <>
@@ -77,7 +79,9 @@ export default function App() {
               <div className="empty">
                 <div className="empty-title">No violations found</div>
                 <div className="empty-sub">
-                  Every policy was evaluated and nothing was flagged in this account.
+                  {data.not_checked?.length > 0
+                    ? "But part of the account couldn't be checked, so this isn't an all-clear."
+                    : "Every policy was evaluated and nothing was flagged in this account."}
                 </div>
               </div>
             </div>
@@ -117,12 +121,27 @@ function AttackPath({ path }) {
   );
 }
 
-function Console({ summary }) {
+function NotChecked({ items }) {
+  return (
+    <details className="not-checked">
+      <summary>
+        Not a complete scan: {items.length} {items.length === 1 ? "thing" : "things"} couldn't be checked
+      </summary>
+      <ul>
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function Console({ summary, isComplete }) {
   const { posture, severity_counts } = summary;
   return (
     <div className="console">
       <div className="readout">
-        <div className="readout-label">Posture</div>
+        <div className="readout-label">Posture{isComplete ? "" : " (incomplete)"}</div>
         <div>
           <span className="readout-score">{posture.score}</span>
           <span className="readout-scale">/100</span>

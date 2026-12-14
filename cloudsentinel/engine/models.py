@@ -120,7 +120,7 @@ class Policy(BaseModel):
     title: str
     description: str
     severity: Severity
-    resource_type: str
+    resource_type: str | list[str]  # one type, or several that share the same check
     condition: Condition
     remediation: str
     auto_remediable: bool = False

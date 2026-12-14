@@ -7,7 +7,8 @@ structure, which is why keeping the Resource shape consistent matters so much.
 
 The orchestrator is deliberately tolerant: if one collector fails (e.g., the
 account lacks RDS permissions), we log the error and keep going rather than
-aborting the whole scan. A partial snapshot is more useful than no snapshot.
+aborting the whole scan. A partial snapshot is more useful than no snapshot, as
+long as it says what's missing: everything that couldn't be read is in errors.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from cloudsentinel.scanner.collectors import (
     sg_collector,
 )
 from cloudsentinel.scanner.models import Resource
+from cloudsentinel.scanner.reading import describe_error
 
 
 # Maps a readable collector name to the function that runs it. Adding a new
@@ -69,12 +71,12 @@ def scan_account(factory: AwsClientFactory) -> ScanResult:
 
     for name, collector_fn in COLLECTORS.items():
         try:
-            collected = collector_fn(factory)
+            collected = collector_fn(factory, result.errors)
             result.resources.extend(collected)
             result.counts[name] = len(collected)
         except Exception as e:
             # Record the failure but keep scanning the other resource types.
-            result.errors[name] = f"{type(e).__name__}: {e}"
+            result.errors[name] = describe_error(e)
             result.counts[name] = 0
 
     # Stamp context signals (exposure/sensitivity/blast radius) onto every

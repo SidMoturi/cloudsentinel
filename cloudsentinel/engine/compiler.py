@@ -30,6 +30,12 @@ from cloudsentinel.engine.models import Policy
 SHARED_PACKAGE = "cloudsentinel.findings"
 
 
+def _type_check(resource_type: str | list[str]) -> str:
+    if isinstance(resource_type, str):
+        return f'resource.resource_type == "{resource_type}"'
+    return "resource.resource_type in {" + ", ".join(f'"{name}"' for name in resource_type) + "}"
+
+
 def _compile_rule_and_helpers(policy: Policy) -> tuple[str, list[str]]:
     """Compile a policy into (violations_rule, helper_rules). No package line."""
     compiler = ConditionCompiler(policy.id)
@@ -37,7 +43,7 @@ def _compile_rule_and_helpers(policy: Policy) -> tuple[str, list[str]]:
 
     body_lines = [
         "\tsome resource in input.resources",
-        f'\tresource.resource_type == "{policy.resource_type}"',
+        f"\t{_type_check(policy.resource_type)}",
     ]
     body_lines.extend(f"\t{s}" for s in compiled.statements)
     body_lines.append(

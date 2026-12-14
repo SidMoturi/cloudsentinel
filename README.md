@@ -10,7 +10,7 @@ It's a transparent, self-hostable alternative to commercial CSPM platforms like 
 
 ## What makes it notable
 
-- **Attack-path detection.** Most scanners give you a flat list of individual problems. CloudSentinel builds a graph of resource relationships and finds the chains an attacker would actually walk — e.g. *internet → open security group → EC2 instance → admin role* — and surfaces them as their own critical category. This is the "toxic combination" model that separates a serious CSPM from a checklist.
+- **Attack-path detection.** Most scanners give you a flat list of individual problems. CloudSentinel builds a graph of resource relationships and finds the chains an attacker would actually walk — e.g. *internet → open security group → EC2 instance → admin role* — and surfaces them as their own critical category. The instance has to be running and have a public address. Instances that are only reachable through a load balancer aren't covered yet. This is the "toxic combination" model that separates a serious CSPM from a checklist.
 
 - **Policy-as-code with a custom DSL.** Security rules are written in a simple YAML schema that **compiles to Rego and runs on Open Policy Agent** (the same engine Wiz and Prisma Cloud use). Analysts author rules without ever learning Rego; the engine gets OPA's battle-tested evaluation.
 
@@ -64,7 +64,7 @@ Thirteen policies across the highest-impact misconfiguration areas, each mapped 
 | Area | Policies |
 |---|---|
 | S3 | public access, wildcard bucket policy, missing access logging |
-| IAM | wildcard admin, missing MFA, stale access keys, orphaned credentials |
+| IAM | wildcard admin (roles and users, including through groups), missing MFA, old access keys, unused credentials |
 | Security groups | open SSH, open RDP, open database ports, all-ports-open, permissive default group |
 | RDS | public accessibility |
 
@@ -81,20 +81,24 @@ Requirements: Python 3.11+, Node 18+, the OPA binary, and AWS credentials with t
 ```bash
 # backend
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]" fastapi uvicorn networkx
+pip install -e ".[dashboard]"
 uvicorn cloudsentinel.api.server:app --reload --port 8000
 
 # frontend (second terminal)
 cd dashboard && npm install && npm run dev
 ```
 
-Open http://localhost:5173 and click **Run scan**.
+Open http://localhost:5173 and click **Run scan**. It uses the AWS profile named `cloudsentinel`. To use another one, set `CLOUDSENTINEL_PROFILE` before starting the backend.
 
-You can also run it headless from the CLI:
+You can also run it without the dashboard. This works from any folder:
 
 ```bash
-python3 scripts/evaluate.py --scan --profile <your-aws-profile>
+cloudsentinel evaluate --scan --profile <your-aws-profile>
 ```
+
+If something couldn't be read, such as a bucket that denies access, the results say **not a complete scan** and list what's missing. Having no findings is only an all-clear when that message isn't there.
+
+To run the tests, use `pip install -e ".[dev]"` and then `pytest`. They use mocked AWS and never contact a real account. The policy tests need OPA, and are skipped without it.
 
 ## Design notes
 

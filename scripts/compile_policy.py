@@ -1,9 +1,9 @@
 """Compile a YAML policy file to a Rego file.
 
 Usage:
-    python3 scripts/compile_policy.py policies/s3_1_public_access.yaml
+    python3 scripts/compile_policy.py cloudsentinel/policies/s3_1_public_access.yaml
 
-Writes the generated Rego next to where you point it, under engine/generated/.
+Writes the generated Rego next to where you point it, under cloudsentinel/engine/generated/.
 This lets you inspect the Rego and run it through OPA manually to confirm the
 compiler produces correct output before we wire OPA execution into the engine.
 """
@@ -33,7 +33,7 @@ def main() -> int:
     policy = Policy(**data)
     rego = compile_policy(policy)
 
-    out_dir = Path("cloudsentinel/engine/generated")
+    out_dir = Path(__file__).resolve().parent.parent / "cloudsentinel" / "engine" / "generated"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"{policy_path.stem}.rego"
     out_path.write_text(rego)

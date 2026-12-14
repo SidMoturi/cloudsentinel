@@ -1,10 +1,10 @@
 id: IAM.4
-title: IAM user with credentials should not be inactive
+title: IAM user credentials should not sit unused
 description: >
-  A user who has never used their console password but still holds active
-  access keys is a classic orphaned-access risk (e.g. someone who left but was
-  never fully offboarded). This checks for a user that has active keys but no
-  recorded console password use.
+  A credential nobody uses is a classic orphaned-access risk (e.g. someone who
+  left but was never fully offboarded). This checks for an active access key or a
+  console password that hasn't been used in 45 days. A key that was never used
+  counts from the day it was made.
 severity: medium
 resource_type: aws.iam.user
 
@@ -12,21 +12,30 @@ compliance:
   cis_aws: "1.12"
 
 condition:
-  all_of:
+  any_of:
+    - exists:
+        path: configuration.access_keys
+        where:
+          all_of:
+            - check:
+                path: status
+                operator: equals
+                value: Active
+            - check:
+                path: idle_days
+                operator: greater_than_or_equal
+                value: 45
     - check:
-        path: configuration.password_last_used
-        operator: is_null
-    - check:
-        path: configuration.access_key_count
-        operator: greater_than
-        value: 0
+        path: configuration.password_idle_days
+        operator: greater_than_or_equal
+        value: 45
 
 mission_context: >
   Orphaned credentials are a favored path for attackers and a common audit
   finding. Access that is provisioned but unused should be reviewed and removed.
 
 remediation: >
-  Confirm whether the user is still needed. If not, deactivate and remove their
-  access keys and delete the user.
+  Confirm whether the credential is still needed. If not, deactivate the access
+  key or remove the console password, and delete the user if nothing else uses it.
 
 auto_remediable: false

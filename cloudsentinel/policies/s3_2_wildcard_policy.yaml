@@ -28,6 +28,10 @@ condition:
                 path: Principal.AWS
                 operator: equals
                 value: "*"
+            - check:
+                path: Principal.AWS
+                operator: contains
+                value: "*"
 
 mission_context: >
   Mission data buckets must never grant access to all principals. A wildcard

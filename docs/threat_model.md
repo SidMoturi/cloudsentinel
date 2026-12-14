@@ -42,9 +42,9 @@ A password-only user is one phish away from compromise. For mission control acce
 **CIS 1.14. Severity: medium. Not auto-remediable.**
 Stale long-lived keys are a standing liability; the longer they live, the more places they leak to. Disabling a key automatically could break production, so this flags for review.
 
-### IAM.4 — No inactive users with active credentials
+### IAM.4 — No unused credentials
 **CIS 1.12 / 1.13. Severity: medium. Not auto-remediable.**
-An engineer who left the program but whose credentials still work is a classic insider/orphaned-access risk. Flag for offboarding review.
+An engineer who left the program but whose credentials still work is a classic insider/orphaned-access risk. Flags an active key or console password that hasn't been used in 45 days, for offboarding review. A service account whose key is in use isn't flagged.
 
 ### SG.1 — No unrestricted SSH (port 22) from the internet
 **CIS 5.2. Severity: critical. Auto-remediable.**

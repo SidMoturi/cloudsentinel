@@ -64,13 +64,8 @@ def test_full_scan_runs(aws_setup):
     assert "aws.iam.user" in types
     assert "aws.ec2.instance" in types
     assert "aws.rds.instance" in types
-
-
-@mock_aws
-def test_scan_continues_on_partial_failure(aws_setup):
-    # Even if everything works, errors dict should exist and be a dict.
-    result = scan_account(aws_setup)
-    assert isinstance(result.errors, dict)
+    assert "aws.ec2.security_group" in types
+    assert result.errors == {}
 
 
 @mock_aws

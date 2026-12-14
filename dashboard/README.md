@@ -8,7 +8,7 @@ server for the UI.
 Backend dependencies (from the repo root, in your venv):
 
 ```bash
-pip install fastapi uvicorn
+pip install -e ".[dashboard]"
 ```
 
 Frontend dependencies:

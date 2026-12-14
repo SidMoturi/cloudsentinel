@@ -10,10 +10,11 @@ from __future__ import annotations
 import boto3
 from botocore.config import Config
 
+from cloudsentinel import __version__
 
 _DEFAULT_RETRY_CONFIG = Config(
     retries={"max_attempts": 5, "mode": "adaptive"},
-    user_agent_extra="cloudsentinel/0.1.0",
+    user_agent_extra=f"cloudsentinel/{__version__}",
 )
 
 

@@ -63,7 +63,7 @@ auto_remediable: true
 | `title` | yes | One-line human summary. |
 | `description` | yes | What the misconfiguration is and why it's risky. |
 | `severity` | yes | `critical`, `high`, `medium`, `low`. The baseline before risk scoring adjusts it. |
-| `resource_type` | yes | Which resource type this applies to. |
+| `resource_type` | yes | Which resource type this applies to, or a list of types that share the check. |
 | `compliance` | no | Mappings to frameworks (CIS, NIST). Drives compliance reporting. |
 | `match` | yes | Selects which resources the policy evaluates. |
 | `condition` | yes | The logic that determines a failure. |

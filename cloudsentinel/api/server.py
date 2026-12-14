@@ -16,6 +16,7 @@ Run with:
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 from pathlib import Path
 
@@ -37,11 +38,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-POLICY_DIR = Path("cloudsentinel/policies")
-AWS_PROFILE = "cloudsentinel"
+AWS_PROFILE = os.environ.get("CLOUDSENTINEL_PROFILE", "cloudsentinel")
 
 # In-memory store of the latest results. Fine for a local single-user tool.
-_latest: dict = {"summary": None, "findings": [], "attack_paths": [], "scanned_at": None, "account_id": None}
+_latest: dict = {
+    "summary": None,
+    "findings": [],
+    "attack_paths": [],
+    "not_checked": [],  # what couldn't be read or run, so an empty list of findings isn't misread
+    "scanned_at": None,
+    "account_id": None,
+}
 
 
 def _severity_counts(findings: list[dict]) -> dict:
@@ -119,7 +126,7 @@ def _run_scan_and_evaluate() -> dict:
         snapshot_path = Path(f.name)
 
     try:
-        engine_result = evaluate(snapshot_path, POLICY_DIR)
+        engine_result = evaluate(snapshot_path)
     finally:
         snapshot_path.unlink(missing_ok=True)
 
@@ -174,6 +181,10 @@ def _run_scan_and_evaluate() -> dict:
             },
             "findings": findings,
             "attack_paths": attack_paths,
+            "not_checked": [
+                *(f"{what}: {why}" for what, why in engine_result.scan_errors.items()),
+                *(f"Policy {error}" for error in engine_result.skipped),
+            ],
             "scanned_at": scan_result.scanned_at.isoformat(),
             "account_id": scan_result.account_id,
         }

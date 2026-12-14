@@ -34,19 +34,24 @@ Each collector populates `configuration` with a known set of fields. This is the
 `creation_date`, `public_access_block` (the four block settings), `encryption`, `versioning`, `logging`, `policy`, `acl`
 
 ### aws.iam.role
-`path`, `create_date`, `trust_policy` (decoded), `attached_policies`, `inline_policies`, `max_session_duration`
+`path`, `create_date`, `trust_policy` (decoded), `attached_policies`, `inline_policies`, `instance_profile_arns`, `max_session_duration`
 
 ### aws.iam.user
-`create_date`, `password_last_used`, `mfa_enabled`, `access_key_count`, `access_keys` (with age and status), `attached_policies`
+`create_date`, `password_last_used`, `mfa_enabled`, `access_key_count`, `access_keys` (with `age_days`, `idle_days` and status), `password_idle_days`, `attached_policies`, `inline_policies`, `group_policies`
+
+In every policy document, `Statement` is always a list, even when AWS returned a single object. A managed policy that couldn't be read has `document` set to null.
 
 ### aws.ec2.security_group
 `description`, `vpc_id`, `ingress_rules`, `egress_rules` (each rule normalized with an `open_to_world` flag)
 
 ### aws.ec2.instance
-`instance_type`, `state`, `public_ip`, `has_public_ip`, `security_group_ids`, `iam_instance_profile`, `imdsv2_required`
+`instance_type`, `state`, `public_ip`, `public_addresses`, `has_public_ip` (any public IPv4 or IPv6 address), `security_group_ids`, `iam_instance_profile`, `imdsv2_required`
 
 ### aws.rds.instance
 `engine`, `publicly_accessible`, `storage_encrypted`, `backup_retention_days`, `multi_az`, `deletion_protection`, `security_group_ids`
+
+### Settings that couldn't be read
+A setting that isn't configured is null. A setting that couldn't be read, for example because access was denied, is **missing** from `configuration` and listed in the snapshot's `errors`. No policy fires on a missing setting, so always show `errors` next to the findings.
 
 ## The snapshot
 

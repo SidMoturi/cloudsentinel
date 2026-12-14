@@ -11,11 +11,11 @@ from pathlib import Path
 import pytest
 
 from cloudsentinel.engine.models import Severity
-from cloudsentinel.engine.runner import OpaError, _parse_opa_output, load_policies
+from cloudsentinel.engine.runner import POLICY_DIR, OpaError, _parse_opa_output, load_policies
 
 
 def test_load_real_policies():
-    policies, skipped = load_policies(Path("cloudsentinel/policies"))
+    policies, skipped = load_policies(POLICY_DIR)
     assert len(policies) >= 1
     assert not skipped
     assert any(p.id == "S3.1" for p in policies)

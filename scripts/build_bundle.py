@@ -1,8 +1,8 @@
-"""Build the merged Rego bundle from all policies in the policies/ directory.
+"""Build the merged Rego bundle from all policies in cloudsentinel/policies/.
 
 Validates each policy compiles standalone first (so a broken policy is caught in
 isolation with a clear message), then merges the valid ones into one shared
-package and writes it to engine/generated/bundle.rego.
+package and writes it to cloudsentinel/engine/generated/bundle.rego.
 
 Usage:
     python3 scripts/build_bundle.py
@@ -22,10 +22,10 @@ from cloudsentinel.engine.models import Policy
 
 
 def main() -> int:
-    policy_dir = Path("cloudsentinel/policies")
+    policy_dir = Path(__file__).resolve().parent.parent / "cloudsentinel" / "policies"
     policy_files = sorted(policy_dir.glob("*.yaml"))
     if not policy_files:
-        print("No policy files found in policies/", file=sys.stderr)
+        print("No policy files found in cloudsentinel/policies/", file=sys.stderr)
         return 1
 
     valid: list[Policy] = []
@@ -44,7 +44,7 @@ def main() -> int:
         return 1
 
     bundle = compile_bundle(valid)
-    out_dir = Path("cloudsentinel/engine/generated")
+    out_dir = Path(__file__).resolve().parent.parent / "cloudsentinel" / "engine" / "generated"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "bundle.rego"
     out_path.write_text(bundle)

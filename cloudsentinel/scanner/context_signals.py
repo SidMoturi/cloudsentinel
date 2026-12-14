@@ -25,6 +25,10 @@ _SENSITIVE_TAG_KEYS = {"dataclassification", "data-classification", "sensitivity
 _SENSITIVE_TAG_VALUES = {"confidential", "restricted", "secret", "sensitive", "pii"}
 
 
+# Where an identity's permissions come from. Only users get any from groups.
+IDENTITY_POLICY_SETS = ("inline_policies", "attached_policies", "group_policies")
+
+
 def compute_signals(resource: Resource) -> dict:
     """Return the context signals for a resource as a dict."""
     return {
@@ -41,7 +45,9 @@ def _is_exposed(resource: Resource) -> bool:
 
     if rtype == "aws.s3.bucket":
         # Exposed if not fully public-access-blocked.
-        pab = cfg.get("public_access_block")
+        if "public_access_block" not in cfg:
+            return False  # couldn't be read, which the scan reports as an error
+        pab = cfg["public_access_block"]
         if pab is None:
             return True
         return not (
@@ -86,7 +92,8 @@ def _is_sensitive(resource: Resource) -> bool:
 
 
 def _blast_radius(resource: Resource) -> str:
-    """How powerful is this resource in isolation? 'high' or 'low'.
+    """How powerful is this resource in isolation? 'high', 'low', or 'unknown' when
+    part of an identity's permissions couldn't be read.
 
     In v1 this mostly distinguishes privileged IAM principals from everything
     else. A principal with a wildcard-admin or broadly-permissive policy has a
@@ -98,15 +105,16 @@ def _blast_radius(resource: Resource) -> str:
     if rtype in ("aws.iam.role", "aws.iam.user"):
         if _has_broad_permissions(cfg):
             return "high"
+        if _has_unread_permissions(resource):
+            return "unknown"
 
     return "low"
 
 
 def _has_broad_permissions(cfg: dict) -> bool:
     """True if any attached or inline policy grants wildcard-ish admin."""
-    policy_sets = [cfg.get("inline_policies", []), cfg.get("attached_policies", [])]
-    for policies in policy_sets:
-        for policy in policies:
+    for policy_set in IDENTITY_POLICY_SETS:
+        for policy in cfg.get(policy_set, []):
             doc = policy.get("document")
             if not doc:
                 continue
@@ -119,6 +127,15 @@ def _has_broad_permissions(cfg: dict) -> bool:
                 if _is_wildcard(stmt.get("Action")):
                     return True
     return False
+
+
+def _has_unread_permissions(resource: Resource) -> bool:
+    cfg = resource.configuration
+    expected = IDENTITY_POLICY_SETS if resource.resource_type == "aws.iam.user" else IDENTITY_POLICY_SETS[:2]
+    return any(
+        policy_set not in cfg or any(policy.get("document") is None for policy in cfg[policy_set])
+        for policy_set in expected
+    )
 
 
 def _is_wildcard(action) -> bool:

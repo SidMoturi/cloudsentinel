@@ -12,14 +12,15 @@ from __future__ import annotations
 
 from cloudsentinel.scanner.aws_client import AwsClientFactory
 from cloudsentinel.scanner.models import Resource, normalize_tags
+from cloudsentinel.scanner.reading import collect_by_region
 
 
-def collect_security_groups(factory: AwsClientFactory) -> list[Resource]:
+def collect_security_groups(factory: AwsClientFactory, errors: dict[str, str]) -> list[Resource]:
     """Return one Resource per security group across all enabled regions."""
     account_id = factory.account_id()
-    resources: list[Resource] = []
 
-    for region in _enabled_regions(factory):
+    def collect_region(region: str) -> list[Resource]:
+        resources: list[Resource] = []
         ec2 = factory.get_client("ec2", region=region)
         paginator = ec2.get_paginator("describe_security_groups")
         for page in paginator.paginate():
@@ -45,7 +46,9 @@ def collect_security_groups(factory: AwsClientFactory) -> list[Resource]:
                         },
                     )
                 )
-    return resources
+        return resources
+
+    return collect_by_region(factory, errors, "Security groups", collect_region)
 
 
 def _normalize_rules(rules: list[dict]) -> list[dict]:
@@ -77,10 +80,3 @@ def _normalize_rules(rules: list[dict]) -> list[dict]:
             }
         )
     return normalized
-
-
-def _enabled_regions(factory: AwsClientFactory) -> list[str]:
-    """Return all regions enabled for this account."""
-    ec2 = factory.get_client("ec2")
-    response = ec2.describe_regions(AllRegions=False)
-    return [r["RegionName"] for r in response["Regions"]]

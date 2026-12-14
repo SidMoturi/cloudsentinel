@@ -27,6 +27,10 @@ from cloudsentinel.engine.models import Finding, Policy, Severity
 from cloudsentinel.engine.scorer import score_finding
 
 
+# The policies that come with CloudSentinel, wherever it's run from.
+POLICY_DIR = Path(__file__).resolve().parent.parent / "policies"
+
+
 class PolicyLoadError(Exception):
     """Raised when a policy file can't be parsed or compiled. Carries which file."""
 
@@ -40,6 +44,11 @@ class OpaError(Exception):
     """Raised when OPA itself fails (non-zero exit, bad output, not installed)."""
 
 
+class NothingToCheckError(Exception):
+    """Raised when there are no policies to run, or no resources to run them on. Without it, the
+    result would be "no violations", which reads as an all-clear."""
+
+
 class EngineResult:
     """The outcome of an evaluation run."""
 
@@ -47,6 +56,12 @@ class EngineResult:
         self.findings: list[Finding] = []
         self.loaded_policies: list[Policy] = []
         self.skipped: list[PolicyLoadError] = []
+        self.scan_errors: dict[str, str] = {}  # what the scan couldn't read, from the snapshot
+
+    @property
+    def is_complete(self) -> bool:
+        """Whether everything was checked. If not, having no findings proves nothing."""
+        return not self.skipped and not self.scan_errors
 
 
 def load_policies(policy_dir: Path) -> tuple[list[Policy], list[PolicyLoadError]]:
@@ -71,8 +86,13 @@ def load_policies(policy_dir: Path) -> tuple[list[Policy], list[PolicyLoadError]
     return valid, skipped
 
 
-def evaluate(snapshot_path: Path, policy_dir: Path, opa_binary: str = "opa") -> EngineResult:
-    """Run all policies against a snapshot and return findings."""
+def evaluate(
+    snapshot_path: Path, policy_dir: Path = POLICY_DIR, opa_binary: str = "opa"
+) -> EngineResult:
+    """Run all policies against a snapshot and return findings.
+
+    Raises NothingToCheckError if no policy loads or the file isn't a snapshot.
+    """
     result = EngineResult()
 
     # 1-2. Load + validate policies.
@@ -80,7 +100,8 @@ def evaluate(snapshot_path: Path, policy_dir: Path, opa_binary: str = "opa") -> 
     result.loaded_policies = policies
     result.skipped = skipped
     if not policies:
-        return result  # nothing to run
+        reasons = "".join(f"\n  {error}" for error in skipped)
+        raise NothingToCheckError(f"No policy could be loaded from {policy_dir}.{reasons}")
 
     # 3. Build the merged bundle.
     bundle_rego = compile_bundle(policies)
@@ -88,9 +109,12 @@ def evaluate(snapshot_path: Path, policy_dir: Path, opa_binary: str = "opa") -> 
     # Read snapshot_id so findings can reference it, and build a lookup from
     # resource_id to its context signals so findings can be scored.
     snapshot = json.loads(snapshot_path.read_text())
+    if not isinstance(snapshot, dict) or not isinstance(snapshot.get("resources"), list):
+        raise NothingToCheckError(f"{snapshot_path} isn't a CloudSentinel snapshot.")
+    result.scan_errors = snapshot.get("errors", {})
     snapshot_id = snapshot.get("snapshot_id", "unknown-snapshot")
     context_by_resource = {
-        r["resource_id"]: r.get("context", {}) for r in snapshot.get("resources", [])
+        r["resource_id"]: r.get("context", {}) for r in snapshot["resources"]
     }
 
     # 4. Invoke OPA against a temp bundle file.

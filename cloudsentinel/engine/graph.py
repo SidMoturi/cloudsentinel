@@ -8,7 +8,7 @@ Minimal v1 scope (deliberate): we model concrete infrastructure links that
 already exist in the snapshot data:
 
     internet --> security group (has a world-open ingress rule)
-    security group --> ec2 instance (instance uses the group)
+    security group --> ec2 instance (uses the group, is running, and has a public address)
     ec2 instance --> iam role (via the instance profile)
     iam role --> [broad access]  (role has wildcard/admin permissions)
 
@@ -18,7 +18,8 @@ The canonical detected path is:
 meaning an attacker who compromises the internet-reachable instance inherits
 powerful credentials. Each link is data we already collect; the graph connects
 it. Tracing arbitrary permission relationships (role assumes role assumes ...)
-is the harder v2 and is intentionally out of scope here.
+is the harder v2 and is intentionally out of scope here. So are load balancers: an
+instance that's only reachable through one isn't found.
 """
 
 from __future__ import annotations
@@ -57,7 +58,7 @@ def build_graph(resources: list[dict]) -> nx.DiGraph:
             graph.add_node(rid, kind="instance", name=r.get("name"))
             # SG -> instance for each security group the instance uses
             for sg_id in cfg.get("security_group_ids", []):
-                if sg_id in sg_by_group_id:
+                if sg_id in sg_by_group_id and _is_reachable(cfg):
                     graph.add_edge(sg_id, rid, relation="protects")
             # instance -> role via the instance profile ARN
             profile_arn = cfg.get("iam_instance_profile")
@@ -75,14 +76,29 @@ def build_graph(resources: list[dict]) -> nx.DiGraph:
     return graph
 
 
+def _is_reachable(instance: dict) -> bool:
+    """An open security group only matters if something can connect. Snapshots that don't say
+    either way count as reachable."""
+    return instance.get("state", "running") == "running" and instance.get("has_public_ip", True)
+
+
 def _match_role_for_profile(profile_arn: str, by_id: dict) -> str | None:
     """Map an instance profile ARN to a role resource_id.
 
-    Instance profiles and roles usually share a name. The profile ARN looks like
-    arn:aws:iam::ACCT:instance-profile/NAME; we match a role whose ARN ends with
-    role/NAME. This is a heuristic that covers the common case where the profile
-    and role share a name.
+    The scanner records which profiles hold each role. If it couldn't, or the snapshot
+    is from before 0.2, fall back to the name: profiles and roles often share one, so a
+    profile ending in instance-profile/NAME is matched to the role NAME.
     """
+    roles = [r for r in by_id.values() if r["resource_type"] == "aws.iam.role"]
+    if any("instance_profile_arns" in r.get("configuration", {}) for r in roles):
+        return next(
+            (
+                r["resource_id"]
+                for r in roles
+                if profile_arn in r["configuration"].get("instance_profile_arns", [])
+            ),
+            None,
+        )
     profile_name = profile_arn.rsplit("/", 1)[-1]
     for rid, r in by_id.items():
         if r["resource_type"] == "aws.iam.role":
