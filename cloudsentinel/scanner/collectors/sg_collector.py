@@ -10,8 +10,8 @@ region. We normalize the ingress/egress rules into a flat, policy-friendly shape
 
 from __future__ import annotations
 
-from scanner.aws_client import AwsClientFactory
-from scanner.models import Resource, normalize_tags
+from cloudsentinel.scanner.aws_client import AwsClientFactory
+from cloudsentinel.scanner.models import Resource, normalize_tags
 
 
 def collect_security_groups(factory: AwsClientFactory) -> list[Resource]:

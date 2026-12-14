@@ -16,7 +16,7 @@ A `path` like "configuration.public_access_block" compiles to "resource.configur
 
 from __future__ import annotations
 
-from engine.models import Check, Condition, ExistsCheck, Operator, VALUELESS_OPERATORS
+from cloudsentinel.engine.models import Check, Condition, ExistsCheck, Operator, VALUELESS_OPERATORS
 
 
 class CompiledCondition:

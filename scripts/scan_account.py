@@ -18,8 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scanner.aws_client import AwsClientFactory
-from scanner.scan import scan_account
+from cloudsentinel.scanner.aws_client import AwsClientFactory
+from cloudsentinel.scanner.scan import scan_account
 
 
 def main() -> int:

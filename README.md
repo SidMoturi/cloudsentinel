@@ -51,11 +51,11 @@ Scanner ──► normalized resource snapshot
         FastAPI backend ──► React dashboard
 ```
 
-- **Scanner** (`scanner/`) — collects S3, IAM, EC2, security groups, and RDS through read-only AWS APIs and normalizes every resource into one consistent shape.
-- **Policy engine** (`engine/compiler.py`, `engine/runner.py`) — compiles YAML policies to Rego and evaluates them through OPA.
-- **Risk scorer** (`engine/scorer.py`) — turns flat severities into contextual 1–10 scores with breakdowns.
-- **Attack-path graph** (`engine/graph.py`) — builds a directed relationship graph with NetworkX and detects internet-to-admin attack chains.
-- **API + dashboard** (`api/`, `dashboard/`) — a FastAPI backend and a React front end.
+- **Scanner** (`cloudsentinel/scanner/`) — collects S3, IAM, EC2, security groups, and RDS through read-only AWS APIs and normalizes every resource into one consistent shape.
+- **Policy engine** (`cloudsentinel/engine/compiler.py`, `cloudsentinel/engine/runner.py`) — compiles YAML policies to Rego and evaluates them through OPA.
+- **Risk scorer** (`cloudsentinel/engine/scorer.py`) — turns flat severities into contextual 1–10 scores with breakdowns.
+- **Attack-path graph** (`cloudsentinel/engine/graph.py`) — builds a directed relationship graph with NetworkX and detects internet-to-admin attack chains.
+- **API + dashboard** (`cloudsentinel/api/`, `dashboard/`) — a FastAPI backend and a React front end.
 
 ## Policy coverage
 
@@ -82,7 +82,7 @@ Requirements: Python 3.11+, Node 18+, the OPA binary, and AWS credentials with t
 # backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]" fastapi uvicorn networkx
-uvicorn api.server:app --reload --port 8000
+uvicorn cloudsentinel.api.server:app --reload --port 8000
 
 # frontend (second terminal)
 cd dashboard && npm install && npm run dev

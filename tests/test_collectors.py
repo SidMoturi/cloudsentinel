@@ -8,8 +8,8 @@ import boto3
 import pytest
 from moto import mock_aws
 
-from scanner.aws_client import AwsClientFactory
-from scanner.scan import scan_account
+from cloudsentinel.scanner.aws_client import AwsClientFactory
+from cloudsentinel.scanner.scan import scan_account
 
 
 @pytest.fixture

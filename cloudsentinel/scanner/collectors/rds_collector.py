@@ -10,8 +10,8 @@ RDS is regional, so we iterate enabled regions.
 
 from __future__ import annotations
 
-from scanner.aws_client import AwsClientFactory
-from scanner.models import Resource, normalize_tags
+from cloudsentinel.scanner.aws_client import AwsClientFactory
+from cloudsentinel.scanner.models import Resource, normalize_tags
 
 
 def collect_instances(factory: AwsClientFactory) -> list[Resource]:

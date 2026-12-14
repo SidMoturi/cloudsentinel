@@ -10,7 +10,7 @@ breakdown of its contributions so it is never a black box.
 
 from __future__ import annotations
 
-from engine.models import Finding, Severity
+from cloudsentinel.engine.models import Finding, Severity
 
 # Base points by policy severity (the anchor the context adjusts).
 _BASE_BY_SEVERITY = {

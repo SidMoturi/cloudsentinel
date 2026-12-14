@@ -14,8 +14,8 @@ import json
 
 from botocore.exceptions import ClientError
 
-from scanner.aws_client import AwsClientFactory
-from scanner.models import Resource, normalize_tags
+from cloudsentinel.scanner.aws_client import AwsClientFactory
+from cloudsentinel.scanner.models import Resource, normalize_tags
 
 
 def collect_buckets(factory: AwsClientFactory) -> list[Resource]:

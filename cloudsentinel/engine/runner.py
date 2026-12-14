@@ -22,9 +22,9 @@ from pathlib import Path
 
 import yaml
 
-from engine.compiler import SHARED_PACKAGE, compile_bundle, compile_policy_standalone
-from engine.models import Finding, Policy, Severity
-from engine.scorer import score_finding
+from cloudsentinel.engine.compiler import SHARED_PACKAGE, compile_bundle, compile_policy_standalone
+from cloudsentinel.engine.models import Finding, Policy, Severity
+from cloudsentinel.engine.scorer import score_finding
 
 
 class PolicyLoadError(Exception):

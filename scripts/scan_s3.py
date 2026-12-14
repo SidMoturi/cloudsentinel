@@ -23,8 +23,8 @@ from pathlib import Path
 # Make 'scanner' importable when running this script directly.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scanner.aws_client import AwsClientFactory
-from scanner.collectors.s3_collector import collect_buckets
+from cloudsentinel.scanner.aws_client import AwsClientFactory
+from cloudsentinel.scanner.collectors.s3_collector import collect_buckets
 
 
 def main() -> int:

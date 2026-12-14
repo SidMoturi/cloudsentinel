@@ -23,8 +23,8 @@ wrapper is included. Helper rule names are already prefixed per-policy
 
 from __future__ import annotations
 
-from engine.condition_compiler import ConditionCompiler
-from engine.models import Policy
+from cloudsentinel.engine.condition_compiler import ConditionCompiler
+from cloudsentinel.engine.models import Policy
 
 # The package every policy's violations merge into for the bundled run.
 SHARED_PACKAGE = "cloudsentinel.findings"

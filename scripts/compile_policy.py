@@ -17,8 +17,8 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from engine.compiler import compile_policy
-from engine.models import Policy
+from cloudsentinel.engine.compiler import compile_policy
+from cloudsentinel.engine.models import Policy
 
 
 def main() -> int:
@@ -33,7 +33,7 @@ def main() -> int:
     policy = Policy(**data)
     rego = compile_policy(policy)
 
-    out_dir = Path("engine/generated")
+    out_dir = Path("cloudsentinel/engine/generated")
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"{policy_path.stem}.rego"
     out_path.write_text(rego)

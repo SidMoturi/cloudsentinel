@@ -4,9 +4,9 @@ Run with: pytest tests/test_smoke.py
 """
 
 def test_imports():
-    from scanner.aws_client import AwsClientFactory
-    from scanner.models import Resource, normalize_tags
-    from scanner.collectors.s3_collector import collect_buckets
+    from cloudsentinel.scanner.aws_client import AwsClientFactory
+    from cloudsentinel.scanner.models import Resource, normalize_tags
+    from cloudsentinel.scanner.collectors.s3_collector import collect_buckets
 
     assert AwsClientFactory is not None
     assert Resource is not None
@@ -14,7 +14,7 @@ def test_imports():
 
 
 def test_normalize_tags():
-    from scanner.models import normalize_tags
+    from cloudsentinel.scanner.models import normalize_tags
 
     aws_format = [{"Key": "env", "Value": "prod"}, {"Key": "owner", "Value": "sid"}]
     assert normalize_tags(aws_format) == {"env": "prod", "owner": "sid"}
@@ -23,7 +23,7 @@ def test_normalize_tags():
 
 
 def test_resource_model():
-    from scanner.models import Resource
+    from cloudsentinel.scanner.models import Resource
 
     r = Resource(
         resource_id="arn:aws:s3:::test",

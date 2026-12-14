@@ -17,12 +17,12 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from engine.compiler import SHARED_PACKAGE, compile_bundle, compile_policy_standalone
-from engine.models import Policy
+from cloudsentinel.engine.compiler import SHARED_PACKAGE, compile_bundle, compile_policy_standalone
+from cloudsentinel.engine.models import Policy
 
 
 def main() -> int:
-    policy_dir = Path("policies")
+    policy_dir = Path("cloudsentinel/policies")
     policy_files = sorted(policy_dir.glob("*.yaml"))
     if not policy_files:
         print("No policy files found in policies/", file=sys.stderr)
@@ -44,7 +44,7 @@ def main() -> int:
         return 1
 
     bundle = compile_bundle(valid)
-    out_dir = Path("engine/generated")
+    out_dir = Path("cloudsentinel/engine/generated")
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "bundle.rego"
     out_path.write_text(bundle)

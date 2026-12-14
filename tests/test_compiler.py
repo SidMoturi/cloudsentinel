@@ -8,8 +8,8 @@ OPA execution is part of the engine.
 
 import yaml
 
-from engine.compiler import compile_policy
-from engine.models import Check, Condition, Operator, Policy, Severity
+from cloudsentinel.engine.compiler import compile_policy
+from cloudsentinel.engine.models import Check, Condition, Operator, Policy, Severity
 
 
 def _policy_with_condition(condition: Condition) -> Policy:
@@ -74,7 +74,7 @@ def test_exists_iterates_array():
 
 
 def test_real_s3_policy_loads_and_compiles():
-    with open("policies/s3_1_public_access.yaml") as f:
+    with open("cloudsentinel/policies/s3_1_public_access.yaml") as f:
         data = yaml.safe_load(f)
     policy = Policy(**data)
     rego = compile_policy(policy)
@@ -106,9 +106,9 @@ def test_nested_exists_uses_distinct_loop_variables():
 
 def test_sg5_default_policy_compiles():
     import yaml
-    from engine.models import Policy
-    from engine.compiler import compile_policy_standalone
-    p = Policy(**yaml.safe_load(open("policies/sg_5_default_allows_traffic.yaml")))
+    from cloudsentinel.engine.models import Policy
+    from cloudsentinel.engine.compiler import compile_policy_standalone
+    p = Policy(**yaml.safe_load(open("cloudsentinel/policies/sg_5_default_allows_traffic.yaml")))
     rego = compile_policy_standalone(p)
     assert p.id == "SG.5"
     assert 'resource.name == "default"' in rego

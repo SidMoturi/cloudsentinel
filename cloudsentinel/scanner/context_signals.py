@@ -16,7 +16,7 @@ own privilege level.
 
 from __future__ import annotations
 
-from scanner.models import Resource
+from cloudsentinel.scanner.models import Resource
 
 
 # Tag keys/values that suggest a resource holds or touches sensitive data.

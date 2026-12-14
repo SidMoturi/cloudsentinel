@@ -14,8 +14,8 @@ import json
 from datetime import datetime, timezone
 from urllib.parse import unquote
 
-from scanner.aws_client import AwsClientFactory
-from scanner.models import Resource, normalize_tags
+from cloudsentinel.scanner.aws_client import AwsClientFactory
+from cloudsentinel.scanner.models import Resource, normalize_tags
 
 
 # Cache of managed-policy documents keyed by policy ARN, so the same AWS-managed

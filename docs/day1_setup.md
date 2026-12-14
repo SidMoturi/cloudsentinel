@@ -156,9 +156,9 @@ git push
 
 Open these three files and read every line:
 
-1. `scanner/aws_client.py` — understand why we wrap boto3 sessions in a factory
-2. `scanner/models.py` — understand the normalized Resource shape
-3. `scanner/collectors/s3_collector.py` — understand the collector pattern
+1. `cloudsentinel/scanner/aws_client.py` — understand why we wrap boto3 sessions in a factory
+2. `cloudsentinel/scanner/models.py` — understand the normalized Resource shape
+3. `cloudsentinel/scanner/collectors/s3_collector.py` — understand the collector pattern
 
 The key questions you should be able to answer:
 - Why does the s3_collector make a separate regional client per bucket?

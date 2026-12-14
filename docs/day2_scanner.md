@@ -6,14 +6,14 @@ Day 1 proved the pattern with S3. Day 2 builds out the four remaining collectors
 
 Four new collectors, all following the same pattern as `s3_collector.py`:
 
-- `scanner/collectors/iam_collector.py` — IAM roles and users, including attached/inline policies, trust policies, MFA status, and access key age. IAM is the highest-value target because identity misconfigurations cause most cloud breaches.
-- `scanner/collectors/sg_collector.py` — security groups across all regions, with ingress/egress rules normalized and an `open_to_world` flag for rules exposed to 0.0.0.0/0.
-- `scanner/collectors/ec2_collector.py` — EC2 instances with public IP status, attached security groups, IMDSv2 enforcement, and IAM instance profiles.
-- `scanner/collectors/rds_collector.py` — RDS databases with public accessibility, encryption-at-rest, and backup retention.
+- `cloudsentinel/scanner/collectors/iam_collector.py` — IAM roles and users, including attached/inline policies, trust policies, MFA status, and access key age. IAM is the highest-value target because identity misconfigurations cause most cloud breaches.
+- `cloudsentinel/scanner/collectors/sg_collector.py` — security groups across all regions, with ingress/egress rules normalized and an `open_to_world` flag for rules exposed to 0.0.0.0/0.
+- `cloudsentinel/scanner/collectors/ec2_collector.py` — EC2 instances with public IP status, attached security groups, IMDSv2 enforcement, and IAM instance profiles.
+- `cloudsentinel/scanner/collectors/rds_collector.py` — RDS databases with public accessibility, encryption-at-rest, and backup retention.
 
 Plus the orchestrator:
 
-- `scanner/scan.py` — runs all six collectors, assembles one snapshot, and keeps going if any single collector fails.
+- `cloudsentinel/scanner/scan.py` — runs all six collectors, assembles one snapshot, and keeps going if any single collector fails.
 - `scripts/scan_account.py` — the CLI that runs a full scan.
 
 ## Run it

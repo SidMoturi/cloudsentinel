@@ -6,7 +6,7 @@ the YAML-to-Rego compiler on top of it.
 
 ## What you have
 
-`engine/poc/s3_public_access.rego` is a hand-written policy. It defines a set
+`cloudsentinel/engine/poc/s3_public_access.rego` is a hand-written policy. It defines a set
 called `violations` containing one object per S3 bucket that isn't fully
 public-access-blocked. This is exactly the shape the compiler will generate
 automatically from YAML later, but writing it by hand first makes the compiler
@@ -26,7 +26,7 @@ Now evaluate the policy against it with OPA:
 
 ```bash
 opa eval --format pretty \
-  --data engine/poc/s3_public_access.rego \
+  --data cloudsentinel/engine/poc/s3_public_access.rego \
   --input snapshot.json \
   "data.cloudsentinel.s3_public_access.violations"
 ```

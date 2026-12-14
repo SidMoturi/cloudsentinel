@@ -1,6 +1,6 @@
 """Tests for the attack-path graph."""
 
-from engine.graph import build_graph, find_attack_paths
+from cloudsentinel.engine.graph import build_graph, find_attack_paths
 
 
 def _toxic_combo():

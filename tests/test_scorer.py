@@ -1,9 +1,9 @@
 """Tests for the risk scorer and context signals."""
 
-from engine.models import Finding, Severity
-from engine.scorer import score_finding
-from scanner.context_signals import compute_signals
-from scanner.models import Resource
+from cloudsentinel.engine.models import Finding, Severity
+from cloudsentinel.engine.scorer import score_finding
+from cloudsentinel.scanner.context_signals import compute_signals
+from cloudsentinel.scanner.models import Resource
 
 
 def _finding(severity):

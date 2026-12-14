@@ -14,16 +14,16 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from scanner.aws_client import AwsClientFactory
-from scanner.context_signals import compute_signals
-from scanner.collectors import (
+from cloudsentinel.scanner.aws_client import AwsClientFactory
+from cloudsentinel.scanner.context_signals import compute_signals
+from cloudsentinel.scanner.collectors import (
     ec2_collector,
     iam_collector,
     rds_collector,
     s3_collector,
     sg_collector,
 )
-from scanner.models import Resource
+from cloudsentinel.scanner.models import Resource
 
 
 # Maps a readable collector name to the function that runs it. Adding a new

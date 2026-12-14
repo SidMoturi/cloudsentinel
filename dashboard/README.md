@@ -23,7 +23,7 @@ npm install
 Terminal 1 — the API (from the repo root, venv active):
 
 ```bash
-uvicorn api.server:app --reload --port 8000
+uvicorn cloudsentinel.api.server:app --reload --port 8000
 ```
 
 Terminal 2 — the dashboard:
@@ -39,7 +39,7 @@ policies, scores the findings, and the dashboard renders them ranked by risk.
 
 ## How it fits together
 
-- The backend (`api/server.py`) calls the same scanner and engine the CLI uses.
+- The backend (`cloudsentinel/api/server.py`) calls the same scanner and engine the CLI uses.
 - `POST /scan` runs a fresh scan; `GET /findings` returns the last results.
 - The dashboard reads that data and renders the posture readout, severity tiles,
   and the ranked findings list with expandable risk breakdowns.

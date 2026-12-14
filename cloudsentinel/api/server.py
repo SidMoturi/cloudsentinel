@@ -10,7 +10,7 @@ It calls the existing scanner and engine directly. Findings are held in memory
 for the life of the process, which is all a local one-button tool needs.
 
 Run with:
-    uvicorn api.server:app --reload --port 8000
+    uvicorn cloudsentinel.api.server:app --reload --port 8000
 """
 
 from __future__ import annotations
@@ -22,10 +22,10 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from engine.graph import build_graph, find_attack_paths
-from engine.runner import evaluate
-from scanner.aws_client import AwsClientFactory
-from scanner.scan import scan_account
+from cloudsentinel.engine.graph import build_graph, find_attack_paths
+from cloudsentinel.engine.runner import evaluate
+from cloudsentinel.scanner.aws_client import AwsClientFactory
+from cloudsentinel.scanner.scan import scan_account
 
 app = FastAPI(title="CloudSentinel", version="0.1.0")
 
@@ -37,7 +37,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-POLICY_DIR = Path("policies")
+POLICY_DIR = Path("cloudsentinel/policies")
 AWS_PROFILE = "cloudsentinel"
 
 # In-memory store of the latest results. Fine for a local single-user tool.

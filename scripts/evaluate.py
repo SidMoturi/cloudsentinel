@@ -18,8 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from engine.models import Severity
-from engine.runner import OpaError, evaluate
+from cloudsentinel.engine.models import Severity
+from cloudsentinel.engine.runner import OpaError, evaluate
 
 SEVERITY_ORDER = [Severity.critical, Severity.high, Severity.medium, Severity.low]
 
@@ -29,14 +29,14 @@ def main() -> int:
     parser.add_argument("--snapshot", default="snapshot.json", help="Snapshot file to evaluate")
     parser.add_argument("--scan", action="store_true", help="Scan the account first")
     parser.add_argument("--profile", default=None, help="AWS profile (with --scan)")
-    parser.add_argument("--policy-dir", default="policies", help="Directory of YAML policies")
+    parser.add_argument("--policy-dir", default="cloudsentinel/policies", help="Directory of YAML policies")
     args = parser.parse_args()
 
     snapshot_path = Path(args.snapshot)
 
     if args.scan:
-        from scanner.aws_client import AwsClientFactory
-        from scanner.scan import scan_account
+        from cloudsentinel.scanner.aws_client import AwsClientFactory
+        from cloudsentinel.scanner.scan import scan_account
 
         print(f"Scanning account (profile={args.profile or 'default'})...")
         factory = AwsClientFactory(profile_name=args.profile)
