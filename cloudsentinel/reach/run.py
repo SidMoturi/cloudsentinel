@@ -19,10 +19,13 @@ from botocore.exceptions import (
     UnauthorizedSSOTokenError,
 )
 
+from cloudsentinel.reach.account import Account, Collector, Principal, error_code
 from cloudsentinel.reach.audit_profile import SSO, AuditProfile, AuditProfileRefused, inspect_audit_profile
 from cloudsentinel.reach.contract import (
     ACCESS_KEY_ID,
     INTERFACE,
+    LOGIN_SESSION,
+    SSO_ROLE,
     BadRequest,
     Identity,
     Request,
@@ -40,6 +43,11 @@ from cloudsentinel.reach.guard import (
     guarded_session,
     permission_name,
 )
+from cloudsentinel.reach.permissions import check_principal, find_principal
+from cloudsentinel.reach.simulator import AwsSimulator
+
+# When the list of ways to gain access in permissions.py was last checked against AWS's documentation.
+ESCALATION_PATHS_CHECKED = "2026-12-15"
 
 SIGN_IN_EXPIRED = (UnauthorizedSSOTokenError, TokenRetrievalError, SSOError, NoCredentialsError)
 
@@ -79,61 +87,69 @@ class Results:
     errors: list[dict] = field(default_factory=list)
 
 
-def error_code(error: Exception) -> str:
-    if isinstance(error, ClientError):
-        return str(error.response.get("Error", {}).get("Code", "Unknown"))[:100]
-    return type(error).__name__
-
-
-def failed(entry: dict, call: str, error: Exception, results: Results) -> dict:
+def failed(entry: dict, call: str, error: Exception, results: Results) -> tuple[dict, None]:
     code = error_code(error)
     results.errors.append({"call": call, "code": code})
     return entry | {"resolved": {"status": "cannot_tell"}, "complete": False,
-                    "unknown": [{"code": "missing_permission" if "Denied" in code else "call_failed", "detail": call}]}
+                    "unknown": [{"code": "missing_permission" if "Denied" in code else "call_failed", "detail": call}]}, None
 
 
-def resolve_key(clients, identity: Identity, account: str, results: Results) -> dict:
-    """Which user owns an access key. The key ID isn't used after this."""
+def resolve_key(clients, identity: Identity, account: str, results: Results) -> tuple[dict, str | None]:
+    """(the answer so far, the owner's user name). The key ID isn't used after this."""
     entry = {"ref": identity.ref}
     if identity.value.startswith("ASIA"):
         return entry | {"resolved": {"status": "cannot_tell"}, "complete": False,
-                        "unknown": [{"code": "temporary_key", "detail": "only AWS's activity logs link a temporary key to its owner"}]}
+                        "unknown": [{"code": "temporary_key", "detail": "only AWS's activity logs link a temporary key to its owner"}]}, None
     try:
         key_account = clients("sts").get_access_key_info(AccessKeyId=identity.value)["Account"]
     except (ClientError, BotoCoreError) as error:
         return failed(entry, "sts:GetAccessKeyInfo", error, results)
     if key_account != account:
         return entry | {"resolved": {"status": "other_account"}, "complete": False,
-                        "unknown": [{"code": "other_account", "detail": "the key belongs to another account"}]}
+                        "unknown": [{"code": "other_account", "detail": "the key belongs to another account"}]}, None
     try:
         last_used = clients("iam").get_access_key_last_used(AccessKeyId=identity.value)
     except ClientError as error:
         if error_code(error) == "NoSuchEntity":
             return entry | {"resolved": {"status": "not_found"}, "complete": False,
-                            "unknown": [{"code": "no_owner_found", "detail": "no owner found. The key may have been deleted"}]}
+                            "unknown": [{"code": "no_owner_found", "detail": "no owner found. The key may have been deleted"}]}, None
         return failed(entry, "iam:GetAccessKeyLastUsed", error, results)
     except BotoCoreError as error:
         return failed(entry, "iam:GetAccessKeyLastUsed", error, results)
     user_name = str(last_used.get("UserName", ""))
     if user_name in ("root", "<root_account>"):  # how AWS names the root user here isn't confirmed
-        return entry | {"resolved": {"status": "found", "type": "root", "arn": f"arn:aws:iam::{account}:root"},
-                        "complete": True, "is_admin": "yes"}
+        return entry | {"resolved": {"status": "found", "type": "root", "arn": f"arn:aws:iam::{account}:root"}}, "root"
     if not user_name or "/" in user_name:
         return entry | {"resolved": {"status": "cannot_tell"}, "complete": False,
-                        "unknown": [{"code": "no_owner_found", "detail": "AWS didn't name a user"}]}
-    # The user's path, if it has one, comes with the account's IAM details in the next step.
-    return entry | {"resolved": {"status": "found", "type": "user", "arn": f"arn:aws:iam::{account}:user/{user_name}"},
-                    "complete": False, "unknown": [{"code": "not_supported", "detail": "what the user can do isn't checked yet"}]}
+                        "unknown": [{"code": "no_owner_found", "detail": "AWS didn't name a user"}]}, None
+    # The ARN is replaced by the real one, with the user's path, once the account's IAM is read.
+    return entry | {"resolved": {"status": "found", "type": "user", "arn": f"arn:aws:iam::{account}:user/{user_name}"}}, user_name
 
 
-def resolve_other(identity: Identity, account: str) -> dict:
-    """Roles, SSO roles and logins. Matching them to IAM comes with the account's IAM details."""
-    entry = {"ref": identity.ref}
-    if identity.account_id and identity.account_id != account:
-        return entry | {"resolved": {"status": "other_account"}, "complete": False,
-                        "unknown": [{"code": "other_account"}]}
-    return entry | {"resolved": {"status": "cannot_tell"}, "complete": False,
-                    "unknown": [{"code": "not_supported", "detail": "roles, SSO roles and logins aren't checked yet"}]}
+def needs_account_data(identity: Identity, entry: dict, account: str) -> bool:
+    if identity.kind == ACCESS_KEY_ID:
+        return entry.get("resolved", {}).get("status") == "found"
+    return not identity.account_id or identity.account_id == account
+
+
+def matched(identity: Identity, entry: dict, owner: str | None, data: Account, simulator: AwsSimulator) -> dict:
+    """The identity matched to the account's IAM, and what it can do."""
+    if owner == "root" or (identity.kind == LOGIN_SESSION and identity.value.endswith(":root")):
+        root = Principal(f"arn:aws:iam::{data.account_id}:root", "root", "root")
+        return {"resolved": {"status": "found", "type": "root", "arn": root.arn}, **check_principal(root, data, simulator, known_admin=True)}
+    principal = find_principal(data, identity.kind, identity.value, identity.role_name, owner or "")
+    if principal is None:
+        if "iam" in data.unread:
+            return {"resolved": {"status": "cannot_tell"}, "complete": False,
+                    "unknown": [{"code": "call_failed", "detail": "IAM couldn't be read"}]}
+        code = "no_matching_role" if identity.kind == SSO_ROLE else "no_owner_found"
+        return {"resolved": {"status": "not_found"}, "complete": False, "unknown": [{"code": code}]}
+    return {"resolved": {"status": "found", "type": principal.kind, "arn": principal.arn},
+            **check_principal(principal, data, simulator)}
+
+
+def left_unanswered(reference: str, code: str, detail: str) -> dict:
+    return {"ref": reference, "resolved": {"status": "cannot_tell"}, "complete": False, "unknown": [{"code": code, "detail": detail}]}
 
 
 def run_plan(request: Request, files: AwsFiles) -> dict:
@@ -146,12 +162,13 @@ def run_plan(request: Request, files: AwsFiles) -> dict:
         return stopped("plan_changed", limit=request.max_calls)
     guard = CallGuard(frozenset(calls), request.max_calls, time.monotonic() + request.timeout_seconds)
     session = guarded_session(audit.name, audit.region, guard, str(files.config), str(files.credentials))
-    created: dict[str, object] = {}
+    created: dict[tuple[str, str], object] = {}
 
-    def clients(service: str):
-        if service not in created:
-            created[service] = session.client(service, config=CLIENT_CONFIG)
-        return created[service]
+    def clients(service: str, region: str | None = None):
+        key = (service, region or audit.region)
+        if key not in created:
+            created[key] = session.client(service, region_name=key[1], config=CLIENT_CONFIG)
+        return created[key]
 
     def finish(status: str, results: Results, reason: str | None = None) -> dict:
         message = {"interface": INTERFACE, "version": request.version, "status": status,
@@ -161,6 +178,7 @@ def run_plan(request: Request, files: AwsFiles) -> dict:
             message["stopped_because"] = reason
         if status != "stopped":
             message["account"] = request.expected_account
+            message["escalation_paths_checked"] = ESCALATION_PATHS_CHECKED
         return message
 
     results = Results()
@@ -178,20 +196,48 @@ def run_plan(request: Request, files: AwsFiles) -> dict:
     if account != request.expected_account:
         return finish("stopped", results, "wrong_account")
 
-    for identity in request.identities:
-        try:
+    first_pass: list[tuple[Identity, dict, str | None]] = []
+    try:
+        for identity in request.identities:
             if identity.kind == ACCESS_KEY_ID:
-                results.identities.append(resolve_key(clients, identity, account, results))
+                entry, owner = resolve_key(clients, identity, account, results)
+            elif identity.account_id and identity.account_id != account:
+                entry, owner = {"ref": identity.ref, "resolved": {"status": "other_account"}, "complete": False,
+                                "unknown": [{"code": "other_account"}]}, None
             else:
-                results.identities.append(resolve_other(identity, account))
-        except (CallLimitReached, TimeLimitReached) as error:
-            code = "limit_reached" if isinstance(error, CallLimitReached) else "call_failed"
-            results.identities.append({"ref": identity.ref, "resolved": {"status": "cannot_tell"}, "complete": False,
-                                       "unknown": [{"code": code, "detail": str(error)}]})
-        except CallNotAllowed as error:
+                entry, owner = {"ref": identity.ref}, None
+            first_pass.append((identity, entry, owner))
+        data = None
+        if any(needs_account_data(identity, entry, account) for identity, entry, _ in first_pass):
+            data = Collector(clients, account).collect()
+            results.errors += data.errors
+        simulator = AwsSimulator(clients("iam"))
+        for identity, entry, owner in first_pass:
+            if data is None or not needs_account_data(identity, entry, account):
+                results.identities.append(entry)
+                continue
+            try:
+                results.identities.append({**entry, **matched(identity, entry, owner, data, simulator)})
+            except (ClientError, BotoCoreError) as error:
+                results.errors.append({"call": "iam:SimulatePrincipalPolicy", "code": error_code(error)})
+                results.identities.append(left_unanswered(identity.ref, "missing_permission" if "Denied" in error_code(error)
+                                                          else "call_failed", "iam:SimulatePrincipalPolicy"))
+            except CallNotAllowed as error:
+                results.errors.append({"call": str(error), "code": "NotOnTheCallList"})
+                results.identities.append(left_unanswered(identity.ref, "call_failed", f"{error} isn't on the call list"))
+    except (CallLimitReached, TimeLimitReached, CallNotAllowed) as error:
+        if isinstance(error, CallNotAllowed):
             results.errors.append({"call": str(error), "code": "NotOnTheCallList"})
-            results.identities.append({"ref": identity.ref, "resolved": {"status": "cannot_tell"}, "complete": False,
-                                       "unknown": [{"code": "call_failed", "detail": f"{error} isn't on the call list"}]})
+        code = "limit_reached" if isinstance(error, CallLimitReached) else "call_failed"
+        answered = {entry["ref"] for entry in results.identities}
+        found_so_far = {identity.ref: entry for identity, entry, _ in first_pass}
+        for identity in request.identities:
+            if identity.ref in answered:
+                continue
+            entry = found_so_far.get(identity.ref, {"ref": identity.ref, "resolved": {"status": "cannot_tell"}})
+            # Who owns a key is kept: it was found before the limit was reached. What it can do wasn't checked.
+            results.identities.append({**entry, "resolved": entry.get("resolved", {"status": "cannot_tell"}), "complete": False,
+                                       "unknown": [*entry.get("unknown", []), {"code": code, "detail": f"stopped at {error}"}]})
     is_complete = not results.errors and all(entry["complete"] for entry in results.identities)
     return finish("complete" if is_complete else "partial", results)
 

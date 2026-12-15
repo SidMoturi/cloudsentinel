@@ -9,6 +9,7 @@ import socket
 import sys
 from pathlib import Path
 
+import boto3
 import jsonschema
 import pytest
 from botocore.exceptions import ClientError
@@ -32,12 +33,26 @@ from cloudsentinel.reach.guard import (
     permission_name,
     remove_aws_environment,
 )
+from cloudsentinel.reach import run
+from cloudsentinel.reach.account import Collector
 from cloudsentinel.reach.run import AwsFiles, Results, make_plan, resolve_key, run_plan
+from tests.reach_fakes import FakeSimulator
 
 CONTRACT = Path(__file__).parent / "fixtures" / "cloud-reach"
 SCHEMA = json.loads((CONTRACT / "schema-v1.json").read_text())
 MOTO_ACCOUNT = "123456789012"
 AUDIT_KEY = "AKIAAUDITKEYSEXAMPLE"
+
+
+@pytest.fixture(autouse=True)
+def fake_simulator(monkeypatch):
+    """moto has no policy simulator. The fake reads the account through moto, outside the guard."""
+    def make(_iam_client):
+        clients = lambda service, region=None: boto3.client(  # noqa: E731
+            service, region_name=region or "us-east-1", aws_access_key_id="AKIASETUPKEYSEXAMPLE", aws_secret_access_key="fake")
+        return FakeSimulator(Collector(clients, MOTO_ACCOUNT).collect())
+
+    monkeypatch.setattr(run, "AwsSimulator", make)
 
 
 @pytest.fixture(autouse=True)
@@ -62,16 +77,16 @@ ACCESS_KEY_PROFILE = (
 )
 
 
-def request_for(identities=(), profile="security-audit", **audit) -> str:
+def request_for(identities=(), profile="security-audit", max_calls=500, **audit) -> str:
     return json.dumps({
         "interface": "agentscan.cloud-reach", "version": 1, "provider": "aws",
-        "audit": {"profile": profile, **audit}, "limits": {"max_calls": 50, "timeout_seconds": 60},
+        "audit": {"profile": profile, **audit}, "limits": {"max_calls": max_calls, "timeout_seconds": 60},
         "identities": list(identities),
     })
 
 
-def planned_run(files: AwsFiles, identities=(), expected_account=MOTO_ACCOUNT) -> tuple[dict, dict]:
-    request = parse_request(request_for(identities))
+def planned_run(files: AwsFiles, identities=(), expected_account=MOTO_ACCOUNT, max_calls=500) -> tuple[dict, dict]:
+    request = parse_request(request_for(identities, max_calls=max_calls))
     plan = make_plan(request, files)
     approved = dataclasses.replace(request, plan_id=plan["plan_id"], expected_account=expected_account)
     return plan, run_plan(approved, files)
@@ -300,9 +315,8 @@ def test_the_wrong_account_stops_after_one_call(tmp_path):
 def test_key_owners(tmp_path):
     files = write_aws_files(tmp_path, *ACCESS_KEY_PROFILE)
     with mock_aws():
-        import boto3
         iam = boto3.client("iam", region_name="us-east-1", aws_access_key_id="AKIASETUPKEYSEXAMPLE", aws_secret_access_key="fake")
-        iam.create_user(UserName="example-bot")
+        iam.create_user(UserName="example-bot", Path="/bots/")
         owned_key = iam.create_access_key(UserName="example-bot")["AccessKey"]["AccessKeyId"]
         _, response = planned_run(files, [
             {"ref": "identity-1", "kind": "access_key_id", "value": owned_key},
@@ -312,12 +326,14 @@ def test_key_owners(tmp_path):
         ])
     validate(response, "response")
     by_reference = {entry["ref"]: entry for entry in response["identities"]}
-    assert by_reference["identity-1"]["resolved"] == {"status": "found", "type": "user", "arn": f"arn:aws:iam::{MOTO_ACCOUNT}:user/example-bot"}
+    assert by_reference["identity-1"]["resolved"] == {"status": "found", "type": "user",
+                                                      "arn": f"arn:aws:iam::{MOTO_ACCOUNT}:user/bots/example-bot"}  # its real path
+    assert by_reference["identity-1"]["is_admin"] == "no" and by_reference["identity-1"]["complete"]
     assert by_reference["identity-2"]["resolved"] == {"status": "not_found"}
     assert by_reference["identity-3"]["unknown"][0]["code"] == "temporary_key"
     assert by_reference["identity-4"]["resolved"] == {"status": "other_account"}
-    assert response["status"] == "partial"  # nothing is complete until permissions are checked
-    assert response["calls"]["made"] == 1 + 2 + 2  # who am I, then two calls per permanent key, none for the temporary one
+    assert response["status"] == "partial"  # the deleted, temporary and other-account keys can't be answered
+    assert response["escalation_paths_checked"] == run.ESCALATION_PATHS_CHECKED
     assert owned_key not in json.dumps(response) and "AKIADELETEDKEYEXAMPLE" not in json.dumps(response)
 
 
@@ -341,23 +357,122 @@ class FakeClients:
 
 def test_a_key_from_another_account_stops_there():
     results = Results()
-    entry = resolve_key(FakeClients(), Identity("identity-1", "access_key_id", value="AKIAIOSFODNN7EXAMPLE"), MOTO_ACCOUNT, results)
-    assert entry["resolved"] == {"status": "other_account"} and not results.errors
+    entry, owner = resolve_key(FakeClients(), Identity("identity-1", "access_key_id", value="AKIAIOSFODNN7EXAMPLE"), MOTO_ACCOUNT, results)
+    assert entry["resolved"] == {"status": "other_account"} and owner is None and not results.errors
 
 
 def test_a_denied_call_is_cannot_tell_not_no():
     results = Results()
-    entry = resolve_key(FakeClients(MOTO_ACCOUNT, "AccessDenied"), Identity("identity-1", "access_key_id", value="AKIAIOSFODNN7EXAMPLE"),
-                        MOTO_ACCOUNT, results)
+    entry, _ = resolve_key(FakeClients(MOTO_ACCOUNT, "AccessDenied"),
+                           Identity("identity-1", "access_key_id", value="AKIAIOSFODNN7EXAMPLE"), MOTO_ACCOUNT, results)
     assert entry["resolved"]["status"] == "cannot_tell" and entry["complete"] is False
     assert entry["unknown"] == [{"code": "missing_permission", "detail": "iam:GetAccessKeyLastUsed"}]
     assert results.errors == [{"call": "iam:GetAccessKeyLastUsed", "code": "AccessDenied"}]
 
 
 def test_a_root_key_is_full_access():
-    entry = resolve_key(FakeClients(MOTO_ACCOUNT), Identity("identity-1", "access_key_id", value="AKIAIOSFODNN7EXAMPLE"),
-                        MOTO_ACCOUNT, Results())
-    assert entry["resolved"]["type"] == "root" and entry["is_admin"] == "yes"
+    entry, owner = resolve_key(FakeClients(MOTO_ACCOUNT), Identity("identity-1", "access_key_id", value="AKIAIOSFODNN7EXAMPLE"),
+                               MOTO_ACCOUNT, Results())
+    assert entry["resolved"]["type"] == "root" and owner == "root"
+    root = run.matched(Identity("identity-1", "access_key_id", value="AKIAIOSFODNN7EXAMPLE"), entry, owner,
+                       run.Account(MOTO_ACCOUNT), FakeSimulator(run.Account(MOTO_ACCOUNT)))
+    assert root["is_admin"] == "yes" and root["resolved"]["arn"] == f"arn:aws:iam::{MOTO_ACCOUNT}:root"
+
+
+@pytest.fixture
+def guards(monkeypatch):
+    """Every CallGuard a run makes, to read its log."""
+    made = []
+    real = run.CallGuard
+
+    def recorded(*arguments, **keywords):
+        made.append(real(*arguments, **keywords))
+        return made[-1]
+
+    monkeypatch.setattr(run, "CallGuard", recorded)
+    return made
+
+
+def example_account():
+    """A key's user, a role, an SSO role and a login user, with a bucket and a secret whose value must never be read."""
+    def client(service):
+        return boto3.client(service, region_name="us-east-1", aws_access_key_id="AKIASETUPKEYSEXAMPLE", aws_secret_access_key="fake")
+
+    iam = client("iam")
+    trust_account = json.dumps({"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Principal": {"AWS": f"arn:aws:iam::{MOTO_ACCOUNT}:root"}, "Action": "sts:AssumeRole"}]})
+    read_reports = json.dumps({"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::example-reports/*"}]})
+    iam.create_user(UserName="example-bot")
+    iam.put_user_policy(UserName="example-bot", PolicyName="read-reports", PolicyDocument=read_reports)
+    key = iam.create_access_key(UserName="example-bot")["AccessKey"]["AccessKeyId"]
+    iam.create_role(RoleName="example-deploy", AssumeRolePolicyDocument=trust_account)
+    iam.create_role(RoleName="AWSReservedSSO_ExampleDeveloper_0123456789abcdef", Path="/aws-reserved/sso.amazonaws.com/",
+                    AssumeRolePolicyDocument=trust_account)
+    iam.create_user(UserName="example-person")
+    client("s3").create_bucket(Bucket="example-reports")
+    client("secretsmanager").create_secret(Name="example/db", SecretString="PLANTED-SECRET-VALUE")
+    return key
+
+
+def test_a_full_run_answers_every_kind_of_identity(tmp_path, guards):
+    files = write_aws_files(tmp_path, *ACCESS_KEY_PROFILE)
+    with mock_aws():
+        key = example_account()
+        _, response = planned_run(files, [
+            {"ref": "identity-1", "kind": "access_key_id", "value": key},
+            {"ref": "identity-2", "kind": "role_arn", "value": f"arn:aws:iam::{MOTO_ACCOUNT}:role/example-deploy"},
+            {"ref": "identity-3", "kind": "sso_role", "account": MOTO_ACCOUNT, "role_name": "ExampleDeveloper"},
+            {"ref": "identity-4", "kind": "login_session", "value": f"arn:aws:iam::{MOTO_ACCOUNT}:user/example-person"},
+            {"ref": "identity-5", "kind": "sso_role", "account": MOTO_ACCOUNT, "role_name": "ExampleViewer"},
+        ])
+    validate(response, "response")
+    by_reference = {entry["ref"]: entry for entry in response["identities"]}
+    assert by_reference["identity-1"]["resolved"]["arn"] == f"arn:aws:iam::{MOTO_ACCOUNT}:user/example-bot"
+    assert by_reference["identity-2"]["resolved"]["arn"] == f"arn:aws:iam::{MOTO_ACCOUNT}:role/example-deploy"
+    assert by_reference["identity-3"]["resolved"]["arn"].endswith("role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_ExampleDeveloper_0123456789abcdef")
+    assert by_reference["identity-4"]["resolved"]["arn"] == f"arn:aws:iam::{MOTO_ACCOUNT}:user/example-person"
+    assert by_reference["identity-5"] == {"ref": "identity-5", "resolved": {"status": "not_found"}, "complete": False,
+                                          "unknown": [{"code": "no_matching_role"}]}
+    reads = {entry["service"]: entry for entry in by_reference["identity-1"]["access"] if entry["action"] == "read"}
+    assert (reads["s3"]["answer"], reads["s3"]["resources"], reads["secretsmanager"]["answer"]) == ("yes", ["example-reports"], "no")
+    assert response["status"] == "partial"  # identity-5 has no role
+    sent = [call for guard in guards for call in guard.log]
+    allowed = {permission_name(call) for call in run.CALL_LIST}
+    assert sent and set(sent) <= allowed, set(sent) - allowed
+    assert response["calls"]["made"] == len(sent)
+    assert "PLANTED-SECRET-VALUE" not in json.dumps(response) and key not in json.dumps(response)
+
+
+def test_reaching_the_call_limit_keeps_what_was_found(tmp_path):
+    files = write_aws_files(tmp_path, *ACCESS_KEY_PROFILE)
+    with mock_aws():
+        key = example_account()
+        _, response = planned_run(files, [{"ref": "identity-1", "kind": "access_key_id", "value": key}], max_calls=5)
+    validate(response, "response")
+    entry = response["identities"][0]
+    assert entry["resolved"]["status"] == "found" and entry["complete"] is False  # the owner was found in the first 3 calls
+    assert entry["unknown"][-1]["code"] == "limit_reached" and response["status"] == "partial"
+    assert response["calls"] == {"made": 5, "limit": 5}
+
+
+def test_a_denied_simulator_is_cannot_tell(tmp_path, monkeypatch):
+    class Denied:
+        def __init__(self, _iam_client):
+            pass
+
+        def ask(self, *_):
+            raise ClientError({"Error": {"Code": "AccessDenied"}}, "SimulatePrincipalPolicy")
+
+    monkeypatch.setattr(run, "AwsSimulator", Denied)
+    files = write_aws_files(tmp_path, *ACCESS_KEY_PROFILE)
+    with mock_aws():
+        key = example_account()
+        _, response = planned_run(files, [{"ref": "identity-1", "kind": "access_key_id", "value": key}])
+    validate(response, "response")
+    assert response["identities"][0]["unknown"] == [{"code": "missing_permission", "detail": "iam:SimulatePrincipalPolicy"}]
+    assert {"call": "iam:SimulatePrincipalPolicy", "code": "AccessDenied"} in response["errors"]
+    assert response["status"] == "partial"
 
 
 def test_an_expired_sso_login_stops_without_touching_aws_files(tmp_path):

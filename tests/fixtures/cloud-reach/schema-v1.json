@@ -22,7 +22,8 @@
           "description": "Why part of the answer is missing.",
           "enum": ["missing_condition_value", "resource_policy_for_role", "session_may_be_narrower", "ignored_by_simulator",
                    "call_failed", "limit_reached", "other_account", "temporary_key", "not_supported", "no_matching_role",
-                   "no_owner_found", "missing_permission"]
+                   "no_owner_found", "missing_permission",
+                   "resource_policy", "narrower_permission"]
         },
         "detail": {"type": "string", "maxLength": 500}
       }
