@@ -1,0 +1,8 @@
+{
+  "interface": "agentscan.cloud-reach",
+  "version": 1,
+  "status": "stopped",
+  "stopped_because": "wrong_account",
+  "calls": {"made": 1, "limit": 500},
+  "identities": []
+}

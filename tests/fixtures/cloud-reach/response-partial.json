@@ -1,0 +1,41 @@
+{
+  "interface": "agentscan.cloud-reach",
+  "version": 1,
+  "status": "partial",
+  "account": "111122223333",
+  "calls": {"made": 143, "limit": 500},
+  "escalation_paths_checked": "2026-12-15",
+  "identities": [
+    {
+      "ref": "identity-1",
+      "resolved": {"status": "found", "type": "user", "arn": "arn:aws:iam::111122223333:user/example-bot"},
+      "complete": true,
+      "is_admin": "no",
+      "access": [
+        {"service": "secretsmanager", "action": "read", "answer": "yes", "count": 3, "total": 12, "sensitive": 3,
+         "resources": ["example/database-login", "example/stripe-key", "example/sendgrid-key"], "because": ["inline policy 'example-policy'"]},
+        {"service": "s3", "action": "read", "answer": "yes", "count": 14, "total": 20, "sensitive": 2,
+         "resources": ["example-logs"], "because": ["managed policy 'ExampleReadOnly'"]},
+        {"service": "rds", "action": "destroy", "answer": "no", "count": 0, "total": 2, "sensitive": 0}
+      ],
+      "escalation": [
+        {"path": "create_access_key", "answer": "yes", "target": "arn:aws:iam::111122223333:user/example-admin",
+         "target_is_admin": true, "needs": ["iam:CreateAccessKey"]}
+      ],
+      "unknown": [{"code": "missing_condition_value", "detail": "aws:SourceIp"}]
+    },
+    {
+      "ref": "identity-2",
+      "resolved": {"status": "found", "type": "role", "arn": "arn:aws:iam::111122223333:role/example-deploy"},
+      "complete": false,
+      "is_admin": "cannot_tell",
+      "access": [
+        {"service": "secretsmanager", "action": "read", "answer": "cannot_tell", "total": 12}
+      ],
+      "unknown": [{"code": "call_failed", "detail": "secretsmanager:ListSecrets in eu-west-1"},
+                  {"code": "session_may_be_narrower"}]
+    },
+    {"ref": "identity-3", "resolved": {"status": "not_found"}, "complete": false, "unknown": [{"code": "no_matching_role"}]}
+  ],
+  "errors": [{"call": "secretsmanager:ListSecrets", "region": "eu-west-1", "code": "AccessDenied"}]
+}

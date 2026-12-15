@@ -1,0 +1,12 @@
+{
+  "interface": "agentscan.cloud-reach",
+  "version": 1,
+  "provider": "aws",
+  "audit": {"profile": "example-security-audit"},
+  "limits": {"max_calls": 500, "timeout_seconds": 120},
+  "identities": [
+    {"ref": "identity-1", "kind": "access_key_id", "value": "AKIAIOSFODNN7EXAMPLE"},
+    {"ref": "identity-2", "kind": "role_arn", "value": "arn:aws:iam::111122223333:role/example-deploy"},
+    {"ref": "identity-3", "kind": "sso_role", "account": "111122223333", "role_name": "ExampleDeveloper"}
+  ]
+}

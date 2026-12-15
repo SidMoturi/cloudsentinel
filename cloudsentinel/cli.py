@@ -3,6 +3,7 @@
     cloudsentinel scan --profile NAME --output snapshot.json     read the account into a file
     cloudsentinel evaluate --snapshot snapshot.json              check a saved snapshot
     cloudsentinel evaluate --scan --profile NAME                 do both
+    cloudsentinel reach versions|plan|run                         for agentscan: JSON in on stdin, out on stdout
 """
 
 from __future__ import annotations
@@ -23,6 +24,17 @@ from cloudsentinel.engine.runner import (
     OpaError,
     evaluate,
 )
+from cloudsentinel.reach.audit_profile import AuditProfileRefused
+from cloudsentinel.reach.contract import (
+    MAXIMUM_REQUEST_CHARACTERS,
+    BadRequest,
+    NoCommonVersion,
+    parse_request,
+    stopped,
+    versions_message,
+)
+from cloudsentinel.reach.guard import remove_aws_environment
+from cloudsentinel.reach.run import AwsFiles, make_plan, run_plan
 from cloudsentinel.scanner.aws_client import AwsClientFactory
 from cloudsentinel.scanner.scan import ScanResult, scan_account
 
@@ -48,6 +60,15 @@ def parse_arguments(arguments: list[str] | None) -> argparse.Namespace:
     check.add_argument("--profile", help="AWS profile name (with --scan)")
     check.add_argument("--region", default="us-east-1", help="Default region (with --scan)")
     check.add_argument("--policy-dir", type=Path, default=POLICY_DIR, help="Use your own policies")
+
+    reach = commands.add_parser(
+        "reach", help="For agentscan: what the AWS logins an agent can use are allowed to do"
+    )
+    reach.add_argument(
+        "action",
+        choices=["versions", "plan", "run"],
+        help="versions and plan make no AWS call. run needs a plan_id and the account ID the person typed",
+    )
     return parser.parse_args(arguments)
 
 
@@ -115,8 +136,38 @@ def print_findings(result: EngineResult) -> None:
         print(f"         {' + '.join(finding.risk_breakdown)}")
 
 
+def reach_command(action: str, files: AwsFiles | None = None) -> int:
+    """JSON out on stdout, and nothing else there. Messages go to stderr."""
+    if action == "versions":
+        print(json.dumps(versions_message()))
+        return 0
+    remove_aws_environment()
+    try:
+        request = parse_request(sys.stdin.read(MAXIMUM_REQUEST_CHARACTERS + 1))
+    except NoCommonVersion as problem:
+        print(f"ERROR: {problem}", file=sys.stderr)
+        print(json.dumps(stopped("no_common_version")))
+        return 0
+    except BadRequest as problem:
+        print(f"ERROR: {problem}", file=sys.stderr)
+        return 2
+    try:
+        plan_or_run = make_plan if action == "plan" else run_plan
+        message = plan_or_run(request, files or AwsFiles.in_home())
+    except AuditProfileRefused as problem:
+        print(f"The audit profile '{request.profile}' was refused: {problem}.", file=sys.stderr)
+        message = stopped("audit_profile_refused", limit=request.max_calls)
+    except BadRequest as problem:
+        print(f"ERROR: {problem}", file=sys.stderr)
+        return 2
+    print(json.dumps(message))
+    return 0
+
+
 def main(arguments: list[str] | None = None) -> int:
     options = parse_arguments(arguments)
+    if options.command == "reach":
+        return reach_command(options.action)
     command = scan_command if options.command == "scan" else evaluate_command
     try:
         return command(options)

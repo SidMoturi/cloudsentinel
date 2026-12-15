@@ -100,6 +100,21 @@ If something couldn't be read, such as a bucket that denies access, the results 
 
 To run the tests, use `pip install -e ".[dev]"` and then `pytest`. They use mocked AWS and never contact a real account. The policy tests need OPA, and are skipped without it.
 
+## For agentscan: `cloudsentinel reach`
+
+[agentscan](https://github.com/SidMoturi/agentscan) uses this command to ask what the AWS logins an AI agent can use are allowed to do. It's being built, and today it confirms the account and finds who owns each access key. The design is agentscan's `docs/CLOUD_REACH.md`.
+
+```
+cloudsentinel reach versions   # the interface versions it supports. No AWS call
+cloudsentinel reach plan       # reads a request on stdin, lists the calls it would make. No AWS call
+cloudsentinel reach run        # the same request, plus the plan_id and the account ID a person typed
+```
+
+- **Only the audit profile you name.** It's refused if it's `default`, assumes a role, runs a program to sign in, or is one of the logins being checked. Every `AWS_*` variable is cleared first.
+- **Only the calls on its list,** all read-only. One hook on the session stops anything else before it's sent, including calls botocore would make by itself. Signing in by assuming a role, running `credential_process` or asking the machine's metadata service is taken out of botocore's chain.
+- **The account first.** The first call confirms the account. If it isn't the one the person typed, it stops there.
+- **JSON in, JSON out, nothing written to disk.** The format is in `tests/fixtures/cloud-reach`, shared with agentscan.
+
 ## Design notes
 
 The reasoning behind the major design decisions lives in `docs/`:

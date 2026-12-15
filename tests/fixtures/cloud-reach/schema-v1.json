@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SidMoturi/agentscan/docs/cloud-reach/schema-v1.json",
+  "title": "agentscan.cloud-reach, version 1",
+  "description": "What agentscan and CloudSentinel send each other. The same file is kept in both repos, and each tests itself against it. Readers ignore fields they don't know, so new fields keep the version. A value of answer or status that a reader doesn't know means 'cannot_tell'. See docs/CLOUD_REACH.md, section 6.",
+  "$defs": {
+    "interface": {"const": "agentscan.cloud-reach"},
+    "version": {"const": 1},
+    "account": {"type": "string", "pattern": "^[0-9]{12}$"},
+    "arn": {"type": "string", "pattern": "^arn:aws[a-z-]*:[a-z0-9-]+::[0-9]{12}:[^\\s]{1,1000}$", "maxLength": 1100},
+    "ref": {"type": "string", "pattern": "^identity-[0-9]{1,4}$"},
+    "answer": {
+      "description": "Yes: AWS allows it, with nothing left unanswered. No: AWS denies it, and nothing else lets the identity in. Anything else is cannot_tell.",
+      "enum": ["yes", "no", "cannot_tell"]
+    },
+    "call": {"type": "string", "pattern": "^[a-z0-9-]+:[A-Za-z]+$"},
+    "unknown": {
+      "type": "object",
+      "required": ["code"],
+      "properties": {
+        "code": {
+          "description": "Why part of the answer is missing.",
+          "enum": ["missing_condition_value", "resource_policy_for_role", "session_may_be_narrower", "ignored_by_simulator",
+                   "call_failed", "limit_reached", "other_account", "temporary_key", "not_supported", "no_matching_role",
+                   "no_owner_found", "missing_permission"]
+        },
+        "detail": {"type": "string", "maxLength": 500}
+      }
+    },
+
+    "request": {
+      "description": "agentscan to CloudSentinel, on stdin, for 'reach plan' and 'reach run'. Agent names, file paths and the repo name are never sent.",
+      "type": "object",
+      "required": ["interface", "version", "provider", "audit", "limits", "identities"],
+      "properties": {
+        "interface": {"$ref": "#/$defs/interface"},
+        "version": {"$ref": "#/$defs/version"},
+        "provider": {"const": "aws"},
+        "audit": {
+          "type": "object",
+          "required": ["profile"],
+          "properties": {
+            "profile": {"type": "string", "pattern": "^[A-Za-z0-9_.@+-]{1,128}$"},
+            "expected_account": {"$ref": "#/$defs/account", "description": "The account ID the person typed. Required by 'reach run'."}
+          }
+        },
+        "plan_id": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$", "description": "From 'reach plan'. Required by 'reach run'."},
+        "limits": {
+          "type": "object",
+          "required": ["max_calls", "timeout_seconds"],
+          "properties": {
+            "max_calls": {"type": "integer", "minimum": 1, "maximum": 5000},
+            "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 3600}
+          }
+        },
+        "identities": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "required": ["ref", "kind"],
+            "properties": {"ref": {"$ref": "#/$defs/ref"}},
+            "oneOf": [
+              {"properties": {"kind": {"const": "access_key_id"}, "value": {"type": "string", "pattern": "^A[KS]IA[A-Z0-9]{12,124}$"}},
+               "required": ["value"]},
+              {"properties": {"kind": {"const": "role_arn"}, "value": {"$ref": "#/$defs/arn"}}, "required": ["value"]},
+              {"properties": {"kind": {"const": "login_session"}, "value": {"$ref": "#/$defs/arn"}}, "required": ["value"]},
+              {"properties": {"kind": {"const": "sso_role"}, "account": {"$ref": "#/$defs/account"},
+                              "role_name": {"type": "string", "pattern": "^[\\w+=,.@-]{1,64}$"}},
+               "required": ["account", "role_name"]}
+            ]
+          }
+        }
+      }
+    },
+
+    "versions": {
+      "description": "'reach versions': the interface versions this CloudSentinel supports. No AWS call.",
+      "type": "object",
+      "required": ["interface", "versions"],
+      "properties": {
+        "interface": {"$ref": "#/$defs/interface"},
+        "versions": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 1}
+      }
+    },
+
+    "plan": {
+      "description": "'reach plan': the calls 'reach run' would make, and an ID for them. No AWS call. 'reach run' refuses a plan_id that no longer matches.",
+      "type": "object",
+      "required": ["interface", "version", "plan_id", "audit", "calls", "max_calls"],
+      "properties": {
+        "interface": {"$ref": "#/$defs/interface"},
+        "version": {"$ref": "#/$defs/version"},
+        "plan_id": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "audit": {
+          "type": "object",
+          "required": ["profile", "kind"],
+          "properties": {
+            "profile": {"type": "string"},
+            "kind": {"enum": ["sso", "login", "access_key"]},
+            "account": {"anyOf": [{"$ref": "#/$defs/account"}, {"type": "null"}],
+                        "description": "Worked out without a call, from the config or the key ID. Null if it can't be."}
+          }
+        },
+        "calls": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["call", "purpose"],
+            "properties": {"call": {"$ref": "#/$defs/call"}, "purpose": {"type": "string", "maxLength": 200}}
+          }
+        },
+        "max_calls": {"type": "integer", "minimum": 1}
+      }
+    },
+
+    "response": {
+      "description": "'reach run': what each identity can do.",
+      "type": "object",
+      "required": ["interface", "version", "status", "identities"],
+      "properties": {
+        "interface": {"$ref": "#/$defs/interface"},
+        "version": {"$ref": "#/$defs/version"},
+        "status": {
+          "description": "complete: every question was answered. partial: some weren't, see errors and each identity's unknown. stopped: nothing was checked, see stopped_because.",
+          "enum": ["complete", "partial", "stopped"]
+        },
+        "stopped_because": {"enum": ["wrong_account", "plan_changed", "audit_profile_refused", "sign_in_expired", "no_common_version",
+                                     "limit_reached", "timeout"]},
+        "account": {"$ref": "#/$defs/account"},
+        "calls": {
+          "type": "object",
+          "required": ["made", "limit"],
+          "properties": {"made": {"type": "integer", "minimum": 0}, "limit": {"type": "integer", "minimum": 1}}
+        },
+        "escalation_paths_checked": {"type": "string", "format": "date",
+                                     "description": "When CloudSentinel's list of ways to gain access was last checked against AWS's docs."},
+        "identities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["ref", "resolved", "complete"],
+            "properties": {
+              "ref": {"$ref": "#/$defs/ref"},
+              "resolved": {
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": {"enum": ["found", "not_found", "other_account", "cannot_tell"]},
+                  "type": {"enum": ["user", "role", "root"]},
+                  "arn": {"$ref": "#/$defs/arn"}
+                }
+              },
+              "complete": {"type": "boolean", "description": "Only a complete answer may make an agent look safer."},
+              "is_admin": {"$ref": "#/$defs/answer"},
+              "access": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["service", "action", "answer"],
+                  "properties": {
+                    "service": {"enum": ["s3", "secretsmanager", "rds"]},
+                    "action": {"enum": ["read", "destroy"]},
+                    "answer": {"$ref": "#/$defs/answer"},
+                    "count": {"type": "integer", "minimum": 0, "description": "How many it can, of total."},
+                    "total": {"type": "integer", "minimum": 0},
+                    "sensitive": {"type": "integer", "minimum": 0, "description": "How many of count are tagged as sensitive. Every secret counts."},
+                    "resources": {"type": "array", "maxItems": 1000, "items": {"type": "string", "maxLength": 1024}},
+                    "because": {"type": "array", "maxItems": 50, "items": {"type": "string", "maxLength": 300}}
+                  }
+                }
+              },
+              "escalation": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["path", "answer"],
+                  "properties": {
+                    "path": {"enum": ["create_access_key", "set_login_password", "grant_own_policy", "edit_own_policy",
+                                      "open_role_trust", "assume_role", "pass_role_to_compute", "update_function_code"]},
+                    "answer": {"$ref": "#/$defs/answer"},
+                    "target": {"$ref": "#/$defs/arn"},
+                    "target_is_admin": {"type": "boolean"},
+                    "needs": {"type": "array", "items": {"$ref": "#/$defs/call"}}
+                  }
+                }
+              },
+              "unknown": {"type": "array", "items": {"$ref": "#/$defs/unknown"}}
+            }
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["call", "code"],
+            "properties": {
+              "call": {"$ref": "#/$defs/call"},
+              "region": {"type": "string", "pattern": "^[a-z0-9-]{1,30}$"},
+              "code": {"type": "string", "maxLength": 100}
+            }
+          }
+        }
+      }
+    }
+  }
+}

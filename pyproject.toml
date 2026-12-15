@@ -25,6 +25,7 @@ dev = [
     "pytest>=7.4.0",
     "moto[ec2,iam,rds,s3]>=5.0.0",
     "ruff>=0.1.0",
+    "jsonschema>=4.25.1",  # checks the files shared with agentscan against their schema
 ]
 
 [project.scripts]

@@ -1,0 +1,27 @@
+{
+  "interface": "agentscan.cloud-reach",
+  "version": 1,
+  "status": "complete",
+  "account": "111122223333",
+  "calls": {"made": 61, "limit": 500},
+  "escalation_paths_checked": "2026-12-15",
+  "identities": [
+    {
+      "ref": "identity-1",
+      "resolved": {"status": "found", "type": "user", "arn": "arn:aws:iam::111122223333:user/example-reader"},
+      "complete": true,
+      "is_admin": "no",
+      "access": [
+        {"service": "s3", "action": "read", "answer": "yes", "count": 1, "total": 20, "sensitive": 0,
+         "resources": ["example-public-assets"], "because": ["inline policy 'example-read-assets'"]},
+        {"service": "s3", "action": "destroy", "answer": "no", "count": 0, "total": 20, "sensitive": 0},
+        {"service": "secretsmanager", "action": "read", "answer": "no", "count": 0, "total": 12, "sensitive": 0},
+        {"service": "secretsmanager", "action": "destroy", "answer": "no", "count": 0, "total": 12, "sensitive": 0},
+        {"service": "rds", "action": "read", "answer": "no", "count": 0, "total": 2, "sensitive": 0},
+        {"service": "rds", "action": "destroy", "answer": "no", "count": 0, "total": 2, "sensitive": 0}
+      ],
+      "escalation": []
+    }
+  ],
+  "errors": []
+}

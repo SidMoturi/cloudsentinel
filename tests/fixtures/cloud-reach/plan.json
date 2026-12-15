@@ -1,0 +1,24 @@
+{
+  "interface": "agentscan.cloud-reach",
+  "version": 1,
+  "plan_id": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "audit": {"profile": "example-security-audit", "kind": "sso", "account": "111122223333"},
+  "max_calls": 500,
+  "calls": [
+    {"call": "sts:GetCallerIdentity", "purpose": "Confirm the account before anything else"},
+    {"call": "sts:GetAccessKeyInfo", "purpose": "Which account a key belongs to"},
+    {"call": "iam:GetAccessKeyLastUsed", "purpose": "Which user owns a key"},
+    {"call": "iam:GetAccountAuthorizationDetails", "purpose": "Users, groups, roles, policies, trust rules and instance profiles"},
+    {"call": "iam:SimulatePrincipalPolicy", "purpose": "Ask AWS what an identity may do, without doing it"},
+    {"call": "iam:GetContextKeysForPrincipalPolicy", "purpose": "Which conditions the answer depends on"},
+    {"call": "ec2:DescribeRegions", "purpose": "Which regions to look in"},
+    {"call": "s3:ListAllMyBuckets", "purpose": "Buckets"},
+    {"call": "s3:GetBucketPolicy", "purpose": "Who a bucket's own policy lets in"},
+    {"call": "s3:GetBucketTagging", "purpose": "Which buckets are tagged as sensitive"},
+    {"call": "secretsmanager:ListSecrets", "purpose": "Secret names, never their values"},
+    {"call": "secretsmanager:GetResourcePolicy", "purpose": "Who a secret's own policy lets in"},
+    {"call": "rds:DescribeDBInstances", "purpose": "Databases"},
+    {"call": "rds:DescribeDBClusters", "purpose": "Database clusters"},
+    {"call": "sso:GetRoleCredentials", "purpose": "How the SSO audit profile signs in"}
+  ]
+}
