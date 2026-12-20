@@ -18,7 +18,7 @@ from moto import mock_aws
 from cloudsentinel.reach.account import Collector, Policy
 from cloudsentinel.reach.guard import CALL_LIST, CallGuard, CallNotAllowed, guarded_session
 from cloudsentinel.reach.permissions import CANNOT_TELL, NO, YES, check_principal, find_principal
-from cloudsentinel.reach.simulator import AwsSimulator
+from cloudsentinel.reach.simulator import AwsSimulator, evaluations_of
 from tests.reach_fakes import FakeSimulator
 
 ACCOUNT = "123456789012"  # moto's
@@ -382,16 +382,39 @@ def test_the_simulator_client_reads_answers_in_batches():
     resources = [f"arn:aws:s3:::example-{number}/x" for number in range(30)]
     with Stubber(iam) as stubber:
         for batch in (resources[:25], resources[25:]):
+            # The layout AWS really answers in, copied from a live reply on 2026-12-20.
             stubber.add_response("simulate_principal_policy", {"IsTruncated": False, "EvaluationResults": [
-                {"EvalActionName": "s3:GetObject", "EvalResourceName": resource, "EvalDecision": "allowed",
-                 "MissingContextValues": ["aws:SourceIp"] if resource.endswith("-0/x") else [],
-                 "MatchedStatements": [{"SourcePolicyId": "example-policy", "SourcePolicyType": "IAM Policy"}]}
-                for resource in batch]}, {"PolicySourceArn": f"arn:aws:iam::{ACCOUNT}:user/example-bot",
+                {"EvalActionName": "s3:GetObject", "EvalResourceName": "arn:aws:s3:::${BucketName}/${KeyName}",
+                 "EvalDecision": "implicitDeny", "MissingContextValues": [], "MatchedStatements": [],
+                 "ResourceSpecificResults": [
+                     {"EvalResourceName": resource, "EvalResourceDecision": "allowed",
+                      "MissingContextValues": ["aws:SourceIp"] if resource.endswith("-0/x") else [],
+                      "MatchedStatements": [{"SourcePolicyId": "example-policy", "SourcePolicyType": "IAM Policy"}]}
+                     for resource in batch]}]}, {"PolicySourceArn": f"arn:aws:iam::{ACCOUNT}:user/example-bot",
                                           "ActionNames": ["s3:GetObject"], "ResourceArns": batch})
         evaluations = AwsSimulator(iam).ask(f"arn:aws:iam::{ACCOUNT}:user/example-bot", ["s3:GetObject"], resources)
         stubber.assert_no_pending_responses()  # 30 names in two batches of at most 25
     assert len(evaluations) == 30 and evaluations[0].missing_context == ("aws:SourceIp",) and not evaluations[0].is_clear_yes
     assert evaluations[1].is_clear_yes and evaluations[1].matched == ("inline policy 'example-policy'",)
+
+
+def test_each_resource_gets_its_own_decision():
+    result = {"EvalActionName": "s3:DeleteObject", "EvalResourceName": "arn:aws:s3:::${BucketName}/${KeyName}",
+              "EvalDecision": "allowed", "ResourceSpecificResults": [
+                  {"EvalResourceName": "arn:aws:s3:::example-a/x", "EvalResourceDecision": "allowed"},
+                  {"EvalResourceName": "arn:aws:s3:::example-b/x", "EvalResourceDecision": "explicitDeny"}]}
+    asked = ["arn:aws:s3:::example-a/x", "arn:aws:s3:::example-b/x"]
+    assert [(found.resource, found.decision) for found in evaluations_of(result, asked)] == [
+        (asked[0], "allowed"), (asked[1], "explicitDeny")]
+
+
+def test_an_answer_without_a_list_belongs_to_the_one_resource_asked_about():
+    result = {"EvalActionName": "iam:CreateUser", "EvalResourceName": "arn:aws:iam::${Account}:user/${UserName}",
+              "EvalDecision": "allowed", "MissingContextValues": ["aws:SourceIp"]}
+    [only] = evaluations_of(result, ["*"])
+    assert only.resource == "*" and only.missing_context == ("aws:SourceIp",)
+    # With several resources and no list, it can't be matched to any of them, which reads as "can't tell".
+    assert evaluations_of(result, ["first", "second"])[0].resource not in ("first", "second")
 
 
 def test_the_simulator_cannot_be_used_to_do_anything(tmp_path):
